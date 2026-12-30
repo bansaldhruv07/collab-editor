@@ -12,6 +12,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "prelint": "npm run build -w @converge/sync-engine",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
