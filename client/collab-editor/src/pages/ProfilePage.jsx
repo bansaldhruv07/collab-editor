@@ -25,11 +25,9 @@ function ProfilePage() {
   const validate = () => {
     const newErrors = {};
     if (!formData.name.trim()) newErrors.name = "Name is required";
-    if (formData.name.trim().length < 2)
-      newErrors.name = "Name must be at least 2 characters";
+    if (formData.name.trim().length < 2) newErrors.name = "Name must be at least 2 characters";
     if (!formData.email.trim()) newErrors.email = "Email is required";
-    if (!/\S+@\S+\.\S+/.test(formData.email))
-      newErrors.email = "Invalid email format";
+    if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = "Invalid email format";
     return newErrors;
   };
   const handleSubmit = async (e) => {
@@ -52,10 +50,7 @@ function ProfilePage() {
       updateUser({ name: updated.name, email: updated.email });
       addToast("Profile updated successfully", "success");
     } catch (err) {
-      addToast(
-        err.response?.data?.message || "Failed to update profile",
-        "error",
-      );
+      addToast(err.response?.data?.message || "Failed to update profile", "error");
     } finally {
       setLoading(false);
     }
@@ -67,9 +62,16 @@ function ProfilePage() {
       })
     : "Unknown";
   return (
-    <div style={{ maxWidth: '640px', margin: '0 auto', padding: '24px 16px' }}>
+    <div style={{ maxWidth: "640px", margin: "0 auto", padding: "24px 16px" }}>
       <div style={{ marginBottom: "32px" }}>
-        <h1 style={{ fontSize: "24px", fontWeight: "700", color: "var(--text-primary)", letterSpacing: "-0.02em" }}>
+        <h1
+          style={{
+            fontSize: "24px",
+            fontWeight: "700",
+            color: "var(--text-primary)",
+            letterSpacing: "-0.02em",
+          }}
+        >
           Profile
         </h1>
         <p style={{ color: "var(--text-secondary)", marginTop: "4px" }}>

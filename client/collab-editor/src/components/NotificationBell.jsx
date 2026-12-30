@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useSocket } from '../context/SocketContext';
-import notificationService from '../services/notificationService';
+import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { useSocket } from "../context/SocketContext";
+import notificationService from "../services/notificationService";
 
 function NotificationBell() {
   const [notifications, setNotifications] = useState([]);
@@ -18,8 +18,8 @@ function NotificationBell() {
         setShowPanel(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   useEffect(() => {
@@ -29,12 +29,12 @@ function NotificationBell() {
   useEffect(() => {
     if (!socket) return;
 
-    socket.on('new-notification', (notification) => {
-      setNotifications(prev => [notification, ...prev]);
-      setUnreadCount(prev => prev + 1);
+    socket.on("new-notification", (notification) => {
+      setNotifications((prev) => [notification, ...prev]);
+      setUnreadCount((prev) => prev + 1);
     });
 
-    return () => socket.off('new-notification');
+    return () => socket.off("new-notification");
   }, [socket]);
 
   const fetchNotifications = async () => {
@@ -43,8 +43,8 @@ function NotificationBell() {
       const data = await notificationService.getNotifications({ limit: 10 });
       setNotifications(data.notifications);
       setUnreadCount(data.unreadCount);
-    } catch (err) {
-      console.error('Failed to load notifications');
+    } catch {
+      console.error("Failed to load notifications");
     } finally {
       setLoading(false);
     }
@@ -53,10 +53,10 @@ function NotificationBell() {
   const handleMarkAllRead = async () => {
     try {
       await notificationService.markAllAsRead();
-      setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
       setUnreadCount(0);
-    } catch (err) {
-      console.error('Failed to mark all read');
+    } catch {
+      console.error("Failed to mark all read");
     }
   };
 
@@ -64,13 +64,12 @@ function NotificationBell() {
     if (!notification.read) {
       try {
         await notificationService.markAsRead(notification._id);
-        setNotifications(prev =>
-          prev.map(n =>
-            n._id === notification._id ? { ...n, read: true } : n
-          )
+        setNotifications((prev) =>
+          prev.map((n) => (n._id === notification._id ? { ...n, read: true } : n)),
         );
-        setUnreadCount(prev => Math.max(0, prev - 1));
-      } catch (err) {
+        setUnreadCount((prev) => Math.max(0, prev - 1));
+      } catch {
+        // Marking as read is best-effort; the navigation below must still happen.
       }
     }
 
@@ -84,35 +83,35 @@ function NotificationBell() {
     e.stopPropagation();
     try {
       await notificationService.deleteNotification(notificationId);
-      setNotifications(prev => prev.filter(n => n._id !== notificationId));
-      const deleted = notifications.find(n => n._id === notificationId);
+      setNotifications((prev) => prev.filter((n) => n._id !== notificationId));
+      const deleted = notifications.find((n) => n._id === notificationId);
       if (deleted && !deleted.read) {
-        setUnreadCount(prev => Math.max(0, prev - 1));
+        setUnreadCount((prev) => Math.max(0, prev - 1));
       }
-    } catch (err) {
-      console.error('Failed to delete notification');
+    } catch {
+      console.error("Failed to delete notification");
     }
   };
 
   const timeAgo = (dateString) => {
     const seconds = Math.floor((Date.now() - new Date(dateString)) / 1000);
-    if (seconds < 60) return 'just now';
+    if (seconds < 60) return "just now";
     if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
     if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
     return `${Math.floor(seconds / 86400)}d ago`;
   };
 
   const NOTIFICATION_ICONS = {
-    document_shared: '📄',
-    collaborator_added: '👥',
-    document_restored: '↩️',
-    mention: '💬',
+    document_shared: "📄",
+    collaborator_added: "👥",
+    document_restored: "↩️",
+    mention: "💬",
   };
 
   return (
-    <div style={{ position: 'relative' }} ref={panelRef}>
+    <div style={{ position: "relative" }} ref={panelRef}>
       <button
-        onClick={() => setShowPanel(prev => !prev)}
+        onClick={() => setShowPanel((prev) => !prev)}
         aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
         style={{
           position: "relative",
@@ -128,74 +127,91 @@ function NotificationBell() {
           justifyContent: "center",
           transition: "all 0.15s ease",
         }}
-        onMouseEnter={e => {
-          e.currentTarget.style.borderColor = 'var(--accent-primary)';
-          e.currentTarget.style.color = 'var(--text-primary)';
+        onMouseEnter={(e) => {
+          e.currentTarget.style.borderColor = "var(--accent-primary)";
+          e.currentTarget.style.color = "var(--text-primary)";
         }}
-        onMouseLeave={e => {
-          e.currentTarget.style.borderColor = 'var(--border-color)';
-          e.currentTarget.style.color = 'var(--text-secondary)';
+        onMouseLeave={(e) => {
+          e.currentTarget.style.borderColor = "var(--border-color)";
+          e.currentTarget.style.color = "var(--text-secondary)";
         }}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
           <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
         </svg>
         {unreadCount > 0 && (
-          <div style={{
-            position: 'absolute',
-            top: '-5px',
-            right: '-5px',
-            width: '17px',
-            height: '17px',
-            borderRadius: '50%',
-            background: 'var(--danger-primary)',
-            color: '#fff',
-            fontSize: '10px',
-            fontWeight: '750',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            border: '2px solid var(--bg-surface)',
-          }}>
-            {unreadCount > 9 ? '9+' : unreadCount}
+          <div
+            style={{
+              position: "absolute",
+              top: "-5px",
+              right: "-5px",
+              width: "17px",
+              height: "17px",
+              borderRadius: "50%",
+              background: "var(--danger-primary)",
+              color: "#fff",
+              fontSize: "10px",
+              fontWeight: "750",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              border: "2px solid var(--bg-surface)",
+            }}
+          >
+            {unreadCount > 9 ? "9+" : unreadCount}
           </div>
         )}
       </button>
 
       {showPanel && (
-        <div style={{
-          position: 'absolute',
-          right: 0,
-          top: 'calc(100% + 8px)',
-          width: '360px',
-          background: 'var(--bg-surface)',
-          border: '1px solid var(--border-color)',
-          borderRadius: '12px',
-          boxShadow: 'var(--shadow-xl)',
-          zIndex: 100,
-          overflow: 'hidden',
-        }}>
-          <div style={{
-            padding: '14px 16px',
-            borderBottom: '1px solid var(--border-color)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            background: 'var(--bg-secondary)',
-          }}>
-            <h3 style={{ fontSize: '14px', fontWeight: '650', color: 'var(--text-primary)' }}>
+        <div
+          style={{
+            position: "absolute",
+            right: 0,
+            top: "calc(100% + 8px)",
+            width: "360px",
+            background: "var(--bg-surface)",
+            border: "1px solid var(--border-color)",
+            borderRadius: "12px",
+            boxShadow: "var(--shadow-xl)",
+            zIndex: 100,
+            overflow: "hidden",
+          }}
+        >
+          <div
+            style={{
+              padding: "14px 16px",
+              borderBottom: "1px solid var(--border-color)",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              background: "var(--bg-secondary)",
+            }}
+          >
+            <h3 style={{ fontSize: "14px", fontWeight: "650", color: "var(--text-primary)" }}>
               Notifications
               {unreadCount > 0 && (
-                <span style={{
-                  marginLeft: '8px',
-                  fontSize: '11px',
-                  padding: '2px 7px',
-                  background: 'var(--accent-subtle)',
-                  color: 'var(--accent-primary)',
-                  borderRadius: '10px',
-                  fontWeight: '600',
-                }}>
+                <span
+                  style={{
+                    marginLeft: "8px",
+                    fontSize: "11px",
+                    padding: "2px 7px",
+                    background: "var(--accent-subtle)",
+                    color: "var(--accent-primary)",
+                    borderRadius: "10px",
+                    fontWeight: "600",
+                  }}
+                >
                   {unreadCount} new
                 </span>
               )}
@@ -204,12 +220,12 @@ function NotificationBell() {
               <button
                 onClick={handleMarkAllRead}
                 style={{
-                  background: 'none',
-                  border: 'none',
-                  fontSize: '12px',
-                  color: 'var(--accent-primary)',
-                  cursor: 'pointer',
-                  fontWeight: '600',
+                  background: "none",
+                  border: "none",
+                  fontSize: "12px",
+                  color: "var(--accent-primary)",
+                  cursor: "pointer",
+                  fontWeight: "600",
                 }}
               >
                 Mark all read
@@ -217,96 +233,108 @@ function NotificationBell() {
             )}
           </div>
 
-          <div style={{ maxHeight: '380px', overflowY: 'auto' }}>
+          <div style={{ maxHeight: "380px", overflowY: "auto" }}>
             {loading && (
-              <div style={{
-                padding: '24px',
-                textAlign: 'center',
-                color: 'var(--text-muted)',
-                fontSize: '13px',
-              }}>
+              <div
+                style={{
+                  padding: "24px",
+                  textAlign: "center",
+                  color: "var(--text-muted)",
+                  fontSize: "13px",
+                }}
+              >
                 Loading...
               </div>
             )}
 
             {!loading && notifications.length === 0 && (
-              <div style={{
-                padding: '40px 20px',
-                textAlign: 'center',
-                color: 'var(--text-muted)',
-              }}>
-                <div style={{ fontSize: '28px', marginBottom: '8px' }}>🔔</div>
-                <p style={{ fontSize: '13px' }}>No notifications yet</p>
+              <div
+                style={{
+                  padding: "40px 20px",
+                  textAlign: "center",
+                  color: "var(--text-muted)",
+                }}
+              >
+                <div style={{ fontSize: "28px", marginBottom: "8px" }}>🔔</div>
+                <p style={{ fontSize: "13px" }}>No notifications yet</p>
               </div>
             )}
 
-            {notifications.map(notification => (
+            {notifications.map((notification) => (
               <div
                 key={notification._id}
                 onClick={() => handleNotificationClick(notification)}
                 style={{
-                  display: 'flex',
-                  gap: '12px',
-                  padding: '12px 16px',
-                  cursor: notification.link ? 'pointer' : 'default',
-                  background: notification.read ? 'var(--bg-surface)' : 'var(--accent-subtle)',
-                  borderBottom: '1px solid var(--border-subtle)',
-                  transition: 'background 0.1s',
-                  position: 'relative',
+                  display: "flex",
+                  gap: "12px",
+                  padding: "12px 16px",
+                  cursor: notification.link ? "pointer" : "default",
+                  background: notification.read ? "var(--bg-surface)" : "var(--accent-subtle)",
+                  borderBottom: "1px solid var(--border-subtle)",
+                  transition: "background 0.1s",
+                  position: "relative",
                 }}
-                onMouseEnter={e => {
+                onMouseEnter={(e) => {
                   if (notification.read) {
-                    e.currentTarget.style.background = 'var(--bg-hover)';
+                    e.currentTarget.style.background = "var(--bg-hover)";
                   }
                 }}
-                onMouseLeave={e => {
+                onMouseLeave={(e) => {
                   e.currentTarget.style.background = notification.read
-                    ? 'var(--bg-surface)'
-                    : 'var(--accent-subtle)';
+                    ? "var(--bg-surface)"
+                    : "var(--accent-subtle)";
                 }}
               >
                 {!notification.read && (
-                  <div style={{
-                    position: 'absolute',
-                    left: '6px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    width: '6px',
-                    height: '6px',
-                    borderRadius: '50%',
-                    background: 'var(--accent-primary)',
-                  }} />
+                  <div
+                    style={{
+                      position: "absolute",
+                      left: "6px",
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      width: "6px",
+                      height: "6px",
+                      borderRadius: "50%",
+                      background: "var(--accent-primary)",
+                    }}
+                  />
                 )}
 
-                <div style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '50%',
-                  background: 'var(--accent-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '16px',
-                  flexShrink: 0,
-                }}>
-                  {NOTIFICATION_ICONS[notification.type] || '📬'}
+                <div
+                  style={{
+                    width: "36px",
+                    height: "36px",
+                    borderRadius: "50%",
+                    background: "var(--accent-subtle)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "16px",
+                    flexShrink: 0,
+                  }}
+                >
+                  {NOTIFICATION_ICONS[notification.type] || "📬"}
                 </div>
 
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{
-                    fontSize: '13px',
-                    fontWeight: notification.read ? '400' : '500',
-                    color: '#111827',
-                    margin: 0,
-                    lineHeight: '1.4',
-                  }}>
+                  <p
+                    style={{
+                      fontSize: "13px",
+                      fontWeight: notification.read ? "400" : "500",
+                      color: "var(--text-primary)",
+                      margin: 0,
+                      lineHeight: "1.4",
+                    }}
+                  >
                     {notification.message}
                   </p>
-                  <p style={{
-                    fontSize: '11px',
-                    color: '#9CA3AF',
-                    marginTop: '3px',
-                  }}>
+                  <p
+                    style={{
+                      fontSize: "11px",
+                      color: "var(--text-muted)",
+                      marginTop: "3px",
+                    }}
+                  >
                     {timeAgo(notification.createdAt)}
                   </p>
                 </div>
@@ -314,17 +342,17 @@ function NotificationBell() {
                 <button
                   onClick={(e) => handleDelete(e, notification._id)}
                   style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#D1D5DB',
-                    cursor: 'pointer',
-                    fontSize: '14px',
-                    padding: '2px',
+                    background: "none",
+                    border: "none",
+                    color: "var(--text-faint)",
+                    cursor: "pointer",
+                    fontSize: "14px",
+                    padding: "2px",
                     flexShrink: 0,
-                    alignSelf: 'flex-start',
+                    alignSelf: "flex-start",
                   }}
-                  onMouseEnter={e => e.target.style.color = '#9CA3AF'}
-                  onMouseLeave={e => e.target.style.color = '#D1D5DB'}
+                  onMouseEnter={(e) => (e.target.style.color = "var(--text-primary)")}
+                  onMouseLeave={(e) => (e.target.style.color = "var(--text-faint)")}
                 >
                   ✕
                 </button>

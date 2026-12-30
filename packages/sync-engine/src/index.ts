@@ -1,0 +1,22 @@
+export { SyncClient, MAX_EDIT_BYTES, type ClientOptions, type ReceiveOutcome } from "./client.js";
+export { changeBetween, MAX_DIFF_LENGTH } from "./diff.js";
+export { splitDelta, jsonBytes, type EditBudget } from "./split.js";
+export { ServerDocument, DEFAULT_MAX_DOCUMENT_BYTES, type ServerOptions } from "./server.js";
+export {
+  fingerprint,
+  fingerprintJSON,
+  isValidDelta,
+  DEFAULT_MAX_DOCUMENT_LENGTH,
+  isValidDocument,
+  applyDeltas,
+  toDelta,
+  toJSON,
+} from "./delta.js";
+export type {
+  ClientOp,
+  ClientState,
+  DeltaJSON,
+  ReceiveResult,
+  RejectReason,
+  ServerOp,
+} from "./types.js";

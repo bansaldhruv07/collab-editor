@@ -1,0 +1,15 @@
+
+ RUN  v5.1.1 collab-editor/packages/sync-engine
+
+stdout | test/naive-baseline.test.ts > naive broadcast (negative control) > diverges in many random scenarios, so the convergence test can actually fail
+naive broadcast diverged in 240/300 random scenarios (2 clients, 12 steps)
+
+stdout | test/fuzz.test.ts > convergence (property-based) > the chaos scenarios really do exercise rebase and reload (so the test above is not vacuous)
+chaos coverage over 400 scenarios (historyLimit 3): rebases=742 reloads=429
+
+
+ Test Files  2 passed (2)
+      Tests  2 passed | 2 skipped (4)
+   Start at  18:08:30
+   Duration  1.76s (tests 83%, import 11%, transform 5%, worker 2%)
+

@@ -1,0 +1,270 @@
+.playground {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+  color: var(--text-primary);
+}
+.playground h1 {
+  font-size: 28px;
+  letter-spacing: -0.02em;
+  margin: 8px 0;
+}
+.playground h2 {
+  font-size: 15px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.playground-header p {
+  color: var(--text-secondary);
+  max-width: 70ch;
+  line-height: 1.55;
+}
+.playground-back {
+  color: var(--accent-text);
+  font-size: 14px;
+  text-decoration: none;
+}
+.playground-back:hover,
+.playground-back:focus-visible {
+  text-decoration: underline;
+}
+
+.playground-controls,
+.playground-panel,
+.playground-explainer {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 16px;
+}
+.playground-controls {
+  display: grid;
+  gap: 16px;
+  margin: 20px 0 12px;
+}
+.playground-presets,
+.playground-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.playground-sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 24px;
+}
+.pg-slider {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.pg-slider input {
+  width: 100%;
+  accent-color: var(--accent-primary);
+}
+.pg-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.pg-button {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pg-button:hover {
+  background: var(--bg-hover);
+}
+.pg-primary {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #fff;
+}
+.pg-primary:hover {
+  background: var(--accent-hover);
+}
+.pg-button:focus-visible,
+.pg-check input:focus-visible,
+.pg-slider input:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.playground-verdict {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  border: 1px solid transparent;
+}
+.playground-verdict-ok {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: var(--success-border);
+}
+.playground-verdict-wait {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-color: var(--warning-border);
+}
+.playground-verdict-bad {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border-color: var(--danger-border);
+}
+.playground-flight {
+  font-weight: 400;
+  margin-left: auto;
+}
+
+.playground-editors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.playground-lower {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) 2fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+.playground-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.playground-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+/* Quill turns the host element itself into the .ql-container, so this is one element with both classes. It has a fixed
+   height: with the default height:100% the card's own height depended on it and the card came out too short. */
+.playground-quill.ql-container.ql-snow {
+  height: 150px;
+  min-height: 0;
+  flex: none;
+  overflow: hidden;
+  font-size: 15px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--editor-paper-bg);
+  color: var(--text-primary);
+}
+/* The real editor's page-sized padding (styles/editor.css) must not leak into these small editors. */
+.playground-quill .ql-editor {
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  padding: 14px 16px !important;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.playground-quill .ql-editor.ql-blank::before {
+  left: 16px;
+  right: 16px;
+}
+.playground-explainer p {
+  margin-top: 10px;
+}
+.playground-quill .ql-editor.ql-blank::before {
+  color: var(--text-muted);
+}
+.playground-facts {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+.playground-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.playground-facts dt {
+  color: var(--text-muted);
+}
+.playground-facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+  text-align: right;
+}
+.playground-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 400;
+}
+.playground-log {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 280px;
+  overflow: auto;
+  font-size: 12.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.playground-log li {
+  display: grid;
+  grid-template-columns: 44px 52px 1fr;
+  gap: 8px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+.playground-log-time {
+  color: var(--text-muted);
+}
+.playground-log-kind {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.playground-log-drop .playground-log-kind,
+.playground-log-lost .playground-log-kind {
+  color: var(--danger-text);
+}
+.playground-log-duplicate .playground-log-kind {
+  color: var(--warning-text);
+}
+.playground-log-server .playground-log-kind {
+  color: var(--accent-text);
+}
+.playground-explainer {
+  margin-top: 12px;
+  line-height: 1.6;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.playground-explainer code {
+  background: var(--bg-active);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+@media (max-width: 760px) {
+  .playground-editors,
+  .playground-lower {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .playground * {
+    transition: none !important;
+  }
+}

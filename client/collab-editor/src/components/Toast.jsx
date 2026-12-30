@@ -1,92 +1,51 @@
-import {
-  useState,
-  useEffect,
-  createContext,
-  useContext,
-  useCallback,
-} from "react";
+import { useState, createContext, useContext, useCallback, useRef } from "react";
+import "../styles/app.css";
+
 const ToastContext = createContext();
+const ICON = { success: "✓", error: "✕", info: "i" };
+
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
-  const addToast = useCallback((message, type = "success", duration = 3000) => {
-    const id = Date.now();
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, duration);
-  }, []);
-  const removeToast = (id) => {
+  const nextId = useRef(1);
+
+  const removeToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
-  const typeStyles = {
-    success: {
-      background: "var(--bg-surface)",
-      color: "var(--success-text)",
-      border: "1px solid var(--success-border)",
-      icon: "✓",
+  }, []);
+
+  const addToast = useCallback(
+    (message, type = "success", duration = 3000) => {
+      const id = nextId.current++;
+      setToasts((prev) => [...prev.slice(-3), { id, message, type, duration }]);
+      setTimeout(() => removeToast(id), duration);
     },
-    error: {
-      background: "var(--bg-surface)",
-      color: "var(--danger-text)",
-      border: "1px solid var(--danger-border)",
-      icon: "✕",
-    },
-    info: {
-      background: "var(--bg-surface)",
-      color: "var(--accent-text)",
-      border: "1px solid var(--accent-border)",
-      icon: "ℹ",
-    },
-  };
+    [removeToast],
+  );
+
   return (
     <ToastContext.Provider value={{ addToast }}>
       {children}
-      <div
-        style={{
-          position: "fixed",
-          bottom: "24px",
-          right: "24px",
-          display: "flex",
-          flexDirection: "column",
-          gap: "10px",
-          zIndex: 1000,
-          maxWidth: "360px",
-        }}
-      >
+      <div className="cv-toasts" role="status" aria-live="polite">
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "12px",
-              padding: "12px 16px",
-              borderRadius: "10px",
-              boxShadow: "var(--shadow-lg, 0 10px 15px -3px rgba(0,0,0,0.2))",
-              animation: "slideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
-              cursor: "pointer",
-              ...typeStyles[toast.type],
-            }}
+            className={`cv-toast cv-toast-${toast.type}`}
+            style={{ "--toast-ms": `${String(toast.duration)}ms` }}
             onClick={() => removeToast(toast.id)}
           >
-            <span style={{ fontWeight: "700", fontSize: "14px", flexShrink: 0 }}>
-              {typeStyles[toast.type].icon}
+            <span className="cv-toast-icon" aria-hidden="true">
+              {ICON[toast.type] ?? "i"}
             </span>
-            <span style={{ fontSize: "14px", flex: 1, color: "var(--text-primary)", fontWeight: "500" }}>
+            <span style={{ fontSize: 14, flex: 1, color: "var(--text-primary)", fontWeight: 500 }}>
               {toast.message}
             </span>
+            <span className="cv-toast-bar" aria-hidden="true" />
           </div>
         ))}
       </div>
-      <style>{`
-        @keyframes slideIn {
-          from { transform: translateX(100%); opacity: 0; }
-          to { transform: translateX(0); opacity: 1; }
-        }
-      `}</style>
     </ToastContext.Provider>
   );
 }
+
 export function useToast() {
   return useContext(ToastContext);
 }

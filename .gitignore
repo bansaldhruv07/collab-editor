@@ -1,5 +1,11 @@
 node_modules/
 .env
+.env.*
+!.env.example
+!.env.test
 dist/
 build/
+coverage/
 .DS_Store
+test-results/
+playwright-report/

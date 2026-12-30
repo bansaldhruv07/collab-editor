@@ -1,313 +1,200 @@
-import { memo, useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-const DocumentCard = memo(function DocumentCard({ document, onDelete, onRename, onDuplicate, currentUserId }) {
+import { memo, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { colorForId } from "../utils/docColor";
+import { timeAgo } from "../utils/relativeTime";
+import { IconCopy, IconDots, IconOpen, IconPencil, IconStar, IconTrash } from "./Icons";
+
+// Widths of the pretend text lines on the paper thumbnail, chosen from the id so each document looks a little different.
+function lineWidths(id) {
+  let seed = 7;
+  for (const ch of String(id)) seed = (seed * 33 + ch.charCodeAt(0)) >>> 0;
+  return Array.from({ length: 5 }, (_, i) => {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    return i === 0 ? 46 + (seed % 20) : 52 + (seed % 44);
+  });
+}
+
+const DocumentCard = memo(function DocumentCard({
+  document,
+  onDelete,
+  onRename,
+  onDuplicate,
+  currentUserId,
+  starred = false,
+  onToggleStar,
+  index = 0,
+}) {
   const navigate = useNavigate();
-  const isOwner = document.owner?._id === currentUserId || document.owner === currentUserId;
-  const [showMenu, setShowMenu] = useState(false);
-  const [isRenaming, setIsRenaming] = useState(false);
-  const [newTitle, setNewTitle] = useState(document.title);
-  const menuRef = useRef(null);
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  };
-  const handleRenameSubmit = (e) => {
-    e.preventDefault();
-    if (newTitle.trim() && newTitle !== document.title) {
-      onRename(document._id, newTitle.trim());
-    }
-    setIsRenaming(false);
-    setShowMenu(false);
-  };
-  const handleKeyDown = (e) => {
-    if (e.key === "Escape") {
-      setNewTitle(document.title);
-      setIsRenaming(false);
-    }
-  };
+  const owner = document.owner;
+  const ownerId = owner?._id ?? owner;
+  const isOwner = ownerId === currentUserId;
+  const ownerName = owner?.name || "You";
+  const color = colorForId(document._id);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [title, setTitle] = useState(document.title);
+  const ref = useRef(null);
+
   useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setShowMenu(false);
-      }
+    const onDown = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setMenuOpen(false);
     };
-    window.document.addEventListener("mousedown", handleClickOutside);
-    return () => window.document.removeEventListener("mousedown", handleClickOutside);
+    window.document.addEventListener("mousedown", onDown);
+    return () => window.document.removeEventListener("mousedown", onDown);
   }, []);
+
+  const open = () => {
+    if (!renaming && !menuOpen) navigate(`/document/${document._id}`);
+  };
+  const submitRename = (e) => {
+    e.preventDefault();
+    const next = title.trim();
+    if (next && next !== document.title) onRename(document._id, next);
+    setRenaming(false);
+    setMenuOpen(false);
+  };
+
   return (
-    <div
-      role="article"
+    <article
+      ref={ref}
+      className="cv-card"
       tabIndex={0}
-      aria-label={`Document: ${document.title}, last updated ${formatDate(document.updatedAt)}`}
+      aria-label={`${document.title}, updated ${timeAgo(document.updatedAt)}`}
+      style={{
+        "--i": index,
+        "--doc-paper": color.paper,
+        "--doc-ink": color.ink,
+        "--doc-line": color.line,
+        animation: "rise var(--dur-slow) var(--ease-out) both",
+        animationDelay: `${String(Math.min(index, 12) * 45)}ms`,
+      }}
+      onClick={open}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          if (!isRenaming && !showMenu) {
-            navigate(`/document/${document._id}`);
-          }
-        }
-      }}
-      style={{
-        background: "var(--bg-surface)",
-        border: "1px solid var(--border-color)",
-        borderRadius: "12px",
-        padding: "20px",
-        cursor: "pointer",
-        transition: "box-shadow 0.2s, transform 0.2s, border-color 0.2s",
-        position: "relative",
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.boxShadow = "var(--shadow-md)";
-        e.currentTarget.style.borderColor = "var(--border-hover)";
-        e.currentTarget.style.transform = "translateY(-2px)";
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.boxShadow = "none";
-        e.currentTarget.style.borderColor = "var(--border-color)";
-        e.currentTarget.style.transform = "translateY(0)";
-      }}
-      onClick={() => {
-        if (!isRenaming && !showMenu) {
-          navigate(`/document/${document._id}`);
+          open();
         }
       }}
     >
-      <div
-        style={{
-          width: "42px",
-          height: "48px",
-          background: "var(--accent-subtle)",
-          border: "1px solid var(--accent-border)",
-          borderRadius: "8px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: "var(--accent-primary)",
-          marginBottom: "14px",
+      <div className="cv-thumb" aria-hidden="true">
+        {lineWidths(document._id).map((w, i) => (
+          <i key={i} style={{ width: `${String(w)}%` }} />
+        ))}
+      </div>
+      <button
+        type="button"
+        className="cv-star"
+        aria-pressed={starred}
+        aria-label={starred ? `Remove ${document.title} from starred` : `Star ${document.title}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleStar?.(document._id);
         }}
       >
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-          <polyline points="14 2 14 8 20 8"></polyline>
-          <line x1="16" y1="13" x2="8" y2="13"></line>
-          <line x1="16" y1="17" x2="8" y2="17"></line>
-        </svg>
-      </div>
-      {}
-      {!isOwner && (
-        <span style={{
-          display: 'inline-block',
-          fontSize: '11px',
-          padding: '2px 8px',
-          background: 'var(--accent-subtle)',
-          color: 'var(--accent-primary)',
-          borderRadius: '20px',
-          fontWeight: '600',
-          marginBottom: '6px',
-        }}>
-          Shared with you
-        </span>
-      )}
-      {isRenaming ? (
-        <form
-          onSubmit={handleRenameSubmit}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <input
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            onKeyDown={handleKeyDown}
-            autoFocus
-            style={{
-              width: "100%",
-              padding: "4px 8px",
-              border: "1.5px solid var(--accent-primary)",
-              borderRadius: "6px",
-              fontSize: "14px",
-              fontWeight: "600",
-              background: "var(--bg-surface)",
-              color: "var(--text-primary)",
-              outline: "none",
-              marginBottom: "8px",
-            }}
-          />
-          <div style={{ display: "flex", gap: "6px" }}>
-            <button
-              type="submit"
-              style={{
-                padding: "4px 10px",
-                background: "var(--accent-primary)",
-                color: "#fff",
-                border: "none",
-                borderRadius: "4px",
-                fontSize: "12px",
-                cursor: "pointer",
-                fontWeight: "500",
-              }}
-            >
-              Save
-            </button>
+        <IconStar width={16} height={16} />
+      </button>
+      <button
+        type="button"
+        className="cv-dots"
+        aria-label={`Options for ${document.title}`}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={(e) => {
+          e.stopPropagation();
+          setMenuOpen((v) => !v);
+        }}
+      >
+        <IconDots width={16} height={16} />
+      </button>
+
+      {menuOpen && (
+        <div className="cv-popover" role="menu" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => navigate(`/document/${document._id}`)}
+          >
+            <IconOpen width={16} height={16} /> Open
+          </button>
+          {isOwner && (
             <button
               type="button"
+              role="menuitem"
               onClick={() => {
-                setIsRenaming(false);
-                setNewTitle(document.title);
-              }}
-              style={{
-                padding: "4px 10px",
-                background: "var(--bg-secondary)",
-                color: "var(--text-secondary)",
-                border: "1px solid var(--border-color)",
-                borderRadius: "4px",
-                fontSize: "12px",
-                cursor: "pointer",
+                setRenaming(true);
+                setMenuOpen(false);
               }}
             >
-              Cancel
+              <IconPencil width={16} height={16} /> Rename
             </button>
-          </div>
-        </form>
-      ) : (
-        <h3
-          style={{
-            fontSize: "14px",
-            fontWeight: "600",
-            color: "var(--text-primary)",
-            marginBottom: "4px",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {document.title}
-        </h3>
-      )}
-      {!isRenaming && (
-        <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-          Updated {formatDate(document.updatedAt)}
-        </p>
-      )}
-      {!isRenaming && (
-        <div ref={menuRef} style={{ position: "absolute", top: "14px", right: "14px" }}>
+          )}
           <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowMenu((prev) => !prev);
-            }}
-            aria-label="Document options"
-            aria-haspopup="true"
-            aria-expanded={showMenu}
-            style={{
-              background: "none",
-              border: "none",
-              fontSize: "18px",
-              cursor: "pointer",
-              padding: "4px 6px",
-              borderRadius: "4px",
-              color: "var(--text-muted)",
-              lineHeight: 1,
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false);
+              onDuplicate(document._id);
             }}
           >
-            ···
+            <IconCopy width={16} height={16} /> Make a copy
           </button>
-          {showMenu && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                position: "absolute",
-                right: 0,
-                top: "28px",
-                background: "var(--bg-surface)",
-                border: "1px solid var(--border-color)",
-                borderRadius: "8px",
-                boxShadow: "var(--shadow-lg)",
-                zIndex: 10,
-                minWidth: "140px",
-                overflow: "hidden",
+          {isOwner && (
+            <button
+              type="button"
+              role="menuitem"
+              className="cv-danger"
+              onClick={() => {
+                setMenuOpen(false);
+                onDelete(document._id);
               }}
             >
-              {/* Duplicate */}
-              <button
-                onClick={() => {
-                  onDuplicate(document._id);
-                  setShowMenu(false);
-                }}
-                style={{ ...menuItemStyle, display: "flex", alignItems: "center", gap: "8px" }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-hover)")}
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.background = "transparent")
-                }
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                </svg>
-                Duplicate
-              </button>
-              {isOwner && (
-                <button
-                  onClick={() => {
-                    setIsRenaming(true);
-                    setShowMenu(false);
-                  }}
-                  style={{ ...menuItemStyle, display: "flex", alignItems: "center", gap: "8px" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-hover)")}
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = "transparent")
-                  }
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 20h9" />
-                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                  </svg>
-                  Rename
-                </button>
-              )}
-              {/* Delete */}
-              {isOwner && (
-                <button
-                  onClick={() => {
-                    onDelete(document._id);
-                    setShowMenu(false);
-                  }}
-                  style={{ ...menuItemStyle, display: "flex", alignItems: "center", gap: "8px", color: "var(--danger-primary)" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = "var(--danger-bg)")}
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = "transparent")
-                  }
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="3 6 5 6 21 6" />
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                  </svg>
-                  Delete
-                </button>
-              )}
-              {}
-              {!isOwner && (
-                <div style={{ padding: '10px 16px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                  No actions available
-                </div>
-              )}
-            </div>
+              <IconTrash width={16} height={16} /> Move to bin
+            </button>
           )}
         </div>
       )}
-    </div>
+
+      <div className="cv-card-body">
+        {renaming ? (
+          <form onSubmit={submitRename} onClick={(e) => e.stopPropagation()}>
+            <input
+              autoFocus
+              value={title}
+              aria-label="Document title"
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={submitRename}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setTitle(document.title);
+                  setRenaming(false);
+                }
+              }}
+              style={{
+                width: "100%",
+                padding: "6px 8px",
+                border: "1.5px solid var(--accent-primary)",
+                borderRadius: 8,
+                background: "var(--bg-primary)",
+                color: "var(--text-primary)",
+                fontFamily: "var(--font-display)",
+                fontSize: 16,
+              }}
+            />
+          </form>
+        ) : (
+          <h3>{document.title}</h3>
+        )}
+        <div className="cv-meta">
+          <span className="cv-avatar" aria-hidden="true">
+            {ownerName.charAt(0).toUpperCase()}
+          </span>
+          <span>{timeAgo(document.updatedAt)}</span>
+          {!isOwner && <span className="cv-badge">Shared</span>}
+        </div>
+      </div>
+    </article>
   );
 });
-const menuItemStyle = {
-  display: "block",
-  width: "100%",
-  padding: "9px 14px",
-  background: "transparent",
-  border: "none",
-  textAlign: "left",
-  fontSize: "13px",
-  cursor: "pointer",
-  color: "var(--text-primary)",
-};
+
 export default DocumentCard;

@@ -1,226 +1,129 @@
-# 📝 CollabEditor — Real-Time Collaborative Document Editor
+# Converge
 
-[![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://reactjs.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Express](https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
-[![Socket.io](https://img.shields.io/badge/Socket.io-010101?style=for-the-badge&logo=socket.io&logoColor=white)](https://socket.io/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
-[![JSON Web Tokens](https://img.shields.io/badge/JWT-black?style=for-the-badge&logo=JSON%20web%20tokens)](https://jwt.io/)
+A real-time collaborative document editor. Several people type in the same document at once and everyone ends up with the same text, including after working offline.
 
-A production-ready, full-stack, real-time collaborative document editor. CollabEditor features rich text formatting, multi-user document synchronization, interactive presence indicators, history control, document exporting, and granular sharing controls.
+Built with React, Quill, Node, Express, Socket.IO and MongoDB, with its own operational-transform sync engine written in TypeScript.
 
----
+> Design decisions and their reasons are in [docs/adr](docs/adr).
 
-## 🚀 Key Features
+## What it does
 
-*   👥 **Real-Time Collaboration**: Instant, multi-session document synchronization using WebSockets (Socket.IO) and the Quill editor.
-*   🎭 **Presence & Live Indicators**:
-    *   **Avatars**: Real-time listing of active users currently reading/editing.
-    *   **Typing Indicators**: Live indication of who is typing in the document.
-*   💾 **Worry-Free Editing**:
-    *   **Auto-Save**: Automatic backup of document states to the database every 2 seconds.
-    *   **Manual Save Shortcut**: Quick saving with `Ctrl + S`.
-*   📜 **Version History**: Interactive version logging. Compare previous versions, track edits, and restore past versions.
-*   📈 **Document Statistics**: Live character count, word count, and estimated read time metrics.
-*   🛠 **Document Templates**: Get started quickly with ready-made layouts (Blank, Meeting Notes, Project Spec, Resume).
-*   🌐 **Export in Multiple Formats**:
-    *   `Plain Text (.txt)`
-    *   `Markdown (.md)`
-    *   `HTML (.html)`
-    *   `JSON Delta (.json)` for raw data re-importing.
-*   🔍 **Command Palette (`Ctrl + K`)**: Keyboard-driven UI to instantly search documents, create files, or jump between navigation pages.
-*   🔒 **Access Control & Permissions**: Manage document-level collaborations with user-specific permissions (Read/Write, Read-Only).
-*   🧹 **Trash & Recycle Bin**: Safely delete files. Files in trash are automatically purged after 24 hours via a background worker job.
-*   📶 **Offline Protection**: Intercepts socket dropouts with an offline status banner.
+**Writing together**
 
----
+- Live editing with other people's cursors and selections, presence avatars and typing indicators.
+- Every edit is saved as you type. Edits made while offline are kept in the open tab and merged when the connection returns (they are not kept if the tab is closed first).
+- Undo takes back only your own changes.
 
-## 📐 System Architecture
+**Documents**
+
+- Templates, search, recycle bin (emptied after 30 days).
+- Outline of headings, focus mode, three page widths, word count and reading time.
+- Export as plain text, Markdown, HTML or Quill Delta JSON.
+
+**History**
+
+- Automatic versions while you type (at most one every 5 minutes), named versions, a text comparison with the current document, and restore that keeps the replaced text.
+
+**Sharing**
+
+- Owner, editor and viewer roles, enforced by the server on every request and socket message.
+- Share links that expire and can be limited to a number of uses, plus an audit log for the owner.
+
+**Try the sync engine without an account:** the public `/playground` page runs several editors over a simulated network with delay, loss, duplication and reordering.
+
+## Architecture
 
 ```mermaid
-graph TD
-    subgraph Client ["Client Application (React)"]
-        UI[React UI Components]
-        Vite[Vite Dev Server]
-        Quill[Quill Rich Text Editor]
-        SocketClient[Socket.IO Client]
-        APIClient[Axios Client]
+graph LR
+    subgraph Browser
+        UI[React app] --> Quill
+        Quill <--> Session[Sync client]
     end
-
-    subgraph Backend ["Backend Server (Node.js + Express)"]
-        ExpressApp[Express Router]
-        SocketServer[Socket.IO Server]
-        AuthMiddleware[JWT / Security Middleware]
-        CronJob[Cleanup Trash Cron Job]
+    subgraph Server
+        REST[Express REST API]
+        WS[Socket.IO]
+        Engine[Sync engine: one live session per open document]
     end
-
-    subgraph Database ["Database & Persistence"]
-        MongoDB[(MongoDB Server)]
-    end
-
-    UI --> Quill
-    Quill <--> SocketClient
-    UI --> APIClient
-    
-    SocketClient <-->|WebSocket Connection| SocketServer
-    APIClient -->|HTTPS REST API| ExpressApp
-    ExpressApp --> AuthMiddleware
-    
-    AuthMiddleware --> MongoDB
-    SocketServer --> MongoDB
-    CronJob -->|Periodic Purge| MongoDB
+    DB[(MongoDB: documents, operation log, versions)]
+    UI --> REST
+    Session <--> WS
+    WS --> Engine
+    REST --> Engine
+    Engine --> DB
+    REST --> DB
 ```
 
----
+Every change to a document's text goes through its live session, whether it comes from typing, a REST save or a restore. Accepted edits are written to an operation log first and folded into the document a couple of seconds later, so a server crash does not lose them. The reasoning is in [docs/adr](docs/adr).
 
-## 🛠 Tech Stack
+## Layout
 
-| Layer | Technology | Purpose |
-| :--- | :--- | :--- |
-| **Frontend** | React, Vite, React Router Dom, Axios, Socket.IO Client | Client UI, client routing, and API communication |
-| **Rich Text Editor** | Quill.js | Document styling, delta tracks, and format configurations |
-| **Backend** | Node.js, Express, Socket.IO | App routing, server listening, and WebSockets controller |
-| **Database** | MongoDB (Mongoose ORM) | Document models, user schemas, and connection streams |
-| **Security** | Helmet, JWT, bcryptjs, Express Rate Limit, Express Mongo Sanitize | XSS prevention, encryption, token auth, rate limiting, and SQL/NoSQL injection guards |
+| Folder | Contents |
+| --- | --- |
+| `packages/sync-engine` | The operational-transform client and server, with no framework dependencies |
+| `server` | Express and Socket.IO server; routes, models, and TypeScript sync code under `src/` |
+| `client/collab-editor` | React app built with Vite |
+| `e2e` | Playwright tests that drive real browsers against the whole stack |
+| `docs` | Design decisions and notes |
 
----
+## Running it
 
-## 📂 Project Structure
+Needs Node.js 20 or later and a MongoDB (a local install, `docker compose up -d mongo`, or Atlas).
 
-```text
-collab-editor/
-├── client/                     # React Frontend
-│   └── collab-editor/          # Vite + React app
-│       ├── public/             # Static public assets
-│       ├── src/
-│       │   ├── assets/         # App logos and media
-│       │   ├── components/     # Reusable UI components (Editor, ShareModal, Avatars)
-│       │   ├── context/        # React Context (AuthContext, SocketContext)
-│       │   ├── hooks/          # Custom hooks (Keyboard Shortcuts, debounce)
-│       │   ├── pages/          # Primary views (Dashboard, Editor, Settings, Trash)
-│       │   ├── services/       # Network layers (API Clients, Socket emitters)
-│       │   ├── styles/         # CSS design rules
-│       │   ├── utils/          # Utility helpers
-│       │   ├── App.jsx         # App router layout
-│       │   └── main.jsx        # App entry point
-│       └── package.json
-└── server/                     # Node.js + Express Backend
-    ├── config/                 # Database configurations (Mongoose)
-    ├── jobs/                   # Recurrent server-side jobs (Trash cleanup worker)
-    ├── middleware/             # Rate limiters, JWT authorization, validators
-    ├── models/                 # Database models (User, Document, Version History)
-    ├── routes/                 # Express API endpoints
-    ├── utils/                  # Server-side helpers
-    ├── socket.js               # WebSockets event listener (room joining, updates)
-    ├── index.js                # Server entry point
-    └── package.json
+```bash
+git clone https://github.com/bansaldhruv07/collab-editor.git && cd collab-editor
+npm install
+cp server/.env.example server/.env             # set JWT_SECRET and check MONGODB_URI
+cp client/collab-editor/.env.example client/collab-editor/.env
+npm run dev -w server                          # terminal 1: API and WebSocket on port 5000
+npm run dev -w collab-editor                   # terminal 2: app on http://localhost:5173
 ```
 
----
+| File | Variable | Purpose |
+| --- | --- | --- |
+| `server/.env` | `MONGODB_URI` | Database connection string |
+| `server/.env` | `JWT_SECRET` | Signs sign-in tokens. Use a random 48-byte value and never commit it |
+| `server/.env` | `CLIENT_URL` | The one browser origin allowed to call the server |
+| `server/.env` | `PORT`, `NODE_ENV` | Port (default 5000) and mode |
+| `client/collab-editor/.env` | `VITE_API_URL` | REST base URL, ending in `/api` |
+| `client/collab-editor/.env` | `VITE_SOCKET_URL` | WebSocket server URL |
 
-## 🚀 Getting Started
+### Upgrading an existing database
 
-### Prerequisites
+Versions used to be stored inside each document and now have their own collection. The server moves them when it starts, before accepting requests, and removes the old copy only after finding every version in the new place. **Back up the database before the first start.** A release from before this change will not show the moved versions.
 
-*   [Node.js](https://nodejs.org/) (version 18 or above recommended)
-*   [MongoDB](https://www.mongodb.com/) (Either local MongoDB or MongoDB Atlas instance)
+## Checks
 
-### Local Installation & Run
-
-1.  **Clone the Repository**
-    ```bash
-    git clone https://github.com/bansaldhruv07/collab-editor.git
-    cd collab-editor
-    ```
-
-2.  **Start the Backend Server**
-    ```bash
-    cd server
-    npm install
-    ```
-    *   Create a `.env` file inside the `server/` directory:
-        ```bash
-        cp .env.example .env
-        ```
-    *   Open `.env` and fill in the required variables (see [Environment Variables](#-environment-variables) section below).
-    *   Run the server in development mode:
-        ```bash
-        npm run dev
-        ```
-
-3.  **Start the Frontend Client**
-    *   Open a new terminal session in the root folder.
-    ```bash
-    cd client/collab-editor
-    npm install
-    ```
-    *   Create a `.env` file in the `client/collab-editor/` directory:
-        ```env
-        VITE_API_URL=http://localhost:5000
-        ```
-    *   Run the Vite development server:
-        ```bash
-        npm run dev
-        ```
-
-4.  **Access the App**
-    *   Open your browser and visit `http://localhost:5173`.
-    *   Register a new account or log in with existing credentials to begin editing!
-
----
-
-## 🔌 API Endpoints
-
-### Authentication
-*   `POST /api/auth/register` — Register a new user account.
-*   `POST /api/auth/login` — Sign in and retrieve a JWT authorization token.
-*   `GET /api/auth/me` — Retrieve details of the currently authenticated user.
-
-### Document Management
-*   `GET /api/documents` — Fetch all documents the user owns or collaborates on.
-*   `POST /api/documents` — Create a new document (supports template initialization).
-*   `GET /api/documents/:id` — Retrieve a specific document's details and content.
-*   `PUT /api/documents/:id/content` — Save document changes/deltas.
-*   `PATCH /api/documents/:id/title` — Rename a document title.
-*   `DELETE /api/documents/:id` — Soft-delete a document (move it to trash).
-
-### Sharing & Collaboration
-*   `POST /api/documents/:id/collaborators` — Add a user as a document collaborator (read-only/read-write).
-*   `DELETE /api/documents/:id/collaborators/:userId` — Revoke collaborator access.
-
----
-
-## ⚙️ Environment Variables
-
-### Backend Configuration (`server/.env`)
-```env
-PORT=5000
-MONGODB_URI=mongodb://127.0.0.1:27017/collab_editor # Local or MongoDB Atlas URI
-JWT_SECRET=your_super_secret_jwt_key
-CLIENT_URL=http://localhost:5173
-NODE_ENV=development
+```bash
+npm run verify    # formatting, lint, types, unit and integration tests, build
+npm run e2e       # browser tests (install once with: npx playwright install chromium)
 ```
 
-### Frontend Configuration (`client/collab-editor/.env`)
-```env
-VITE_API_URL=http://localhost:5000
-```
+Tests use a throwaway in-memory MongoDB and never touch your database.
 
----
+## API
 
-## ⌨️ Keyboard Shortcuts
+All routes except register and login need `Authorization: Bearer <token>`.
 
-| Shortcut | Context | Action |
-| :--- | :--- | :--- |
-| **`Ctrl + K`** | Global | Open the Command Palette search |
-| **`?`** | Global | Display keyboard shortcuts menu |
-| **`Ctrl + N`** | Dashboard | Create a new blank document |
-| **`Ctrl + S`** | Editor | Manually save document state |
-| **`Ctrl + B`** | Editor | Toggle Bold format on selection |
-| **`Ctrl + I`** | Editor | Toggle Italic format on selection |
-| **`Ctrl + Z`** | Editor | Undo last change |
-| **`Ctrl + Shift + Z`** | Editor | Redo last change |
+| Route | Purpose |
+| --- | --- |
+| `POST /api/auth/register`, `POST /api/auth/login` | Create an account, sign in |
+| `GET`, `PUT`, `DELETE /api/users/me`; `PUT /api/users/me/password` | Your account |
+| `GET /api/documents` (`search`, `page`, `limit` up to 100, `sort`), `POST /api/documents` | List, create |
+| `GET /api/documents/:id`; `PATCH .../title`; `PUT .../content`; `POST .../duplicate` | One document |
+| `DELETE /api/documents/:id`; `GET /api/documents/trash`; `POST .../restore`; `DELETE .../permanent` | Recycle bin |
+| `GET`, `POST .../versions`; `GET`, `PATCH .../versions/:versionId`; `POST .../versions/:versionId/restore` | History |
+| `GET`, `POST .../collaborators`; `PATCH`, `DELETE .../collaborators/:userId` | People |
+| `GET`, `POST .../share-links`; `DELETE .../share-links/:linkId`; `POST /api/share-links/redeem` | Share links |
+| `GET .../activity`, `GET .../audit` | What happened |
+| `GET /api/notifications` and related | Notifications |
 
----
+## Keyboard shortcuts
 
-_Built with ❤️ for real-time collaboration._
+| Keys | Where | Action |
+| --- | --- | --- |
+| `Ctrl + K` | Anywhere | Command palette |
+| `?` | Outside text fields | List of shortcuts |
+| `/` | Dashboard | Search |
+| `Ctrl + Shift + F` | Editor | Focus mode |
+| `Ctrl + S` | Editor | Confirm that changes are saved |
+| `Ctrl + B`, `Ctrl + I`, `Ctrl + Z`, `Ctrl + Shift + Z` | Editor | Bold, italic, undo, redo |

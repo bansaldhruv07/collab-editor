@@ -55,7 +55,14 @@ function KeyboardShortcutsModal({ onClose }) {
             marginBottom: "24px",
           }}
         >
-          <h2 style={{ fontSize: "20px", fontWeight: "700", color: "var(--text-primary)", letterSpacing: "-0.02em" }}>
+          <h2
+            style={{
+              fontSize: "20px",
+              fontWeight: "700",
+              color: "var(--text-primary)",
+              letterSpacing: "-0.02em",
+            }}
+          >
             Keyboard shortcuts
           </h2>
           <button

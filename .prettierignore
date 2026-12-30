@@ -1,0 +1,11 @@
+node_modules
+dist
+build
+coverage
+package-lock.json
+# Hand-written docs contain Mermaid diagrams and aligned tables; keep them as authored.
+*.md
+docs/00-audit-evidence/*.txt
+postman
+.postman
+benchmarks/results

@@ -11,7 +11,7 @@ const logActivity = async (document, type, user, metadata = {}) => {
       document.activity = document.activity.slice(-100);
     }
   } catch (err) {
-    console.error('Activity log error:', err.message);
+    console.error("Activity log error:", err.message);
   }
 };
 module.exports = { logActivity };

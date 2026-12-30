@@ -67,8 +67,7 @@ const templates = [
         { insert: "\nWhat problem does this project solve?\n\n" },
         { insert: "Proposed Solution", attributes: { header: 2 } },
         {
-          insert:
-            "\nDescribe your solution and how it addresses the problem.\n\n",
+          insert: "\nDescribe your solution and how it addresses the problem.\n\n",
         },
         { insert: "Goals & Success Metrics", attributes: { header: 2 } },
         { insert: "\n" },
@@ -162,8 +161,7 @@ const templates = [
         { insert: "\n" },
         { insert: "Architecture", attributes: { header: 2 } },
         {
-          insert:
-            "\nDescribe the system design, components, and data flow.\n\n",
+          insert: "\nDescribe the system design, components, and data flow.\n\n",
         },
         { insert: "API Design", attributes: { header: 2 } },
         { insert: "\nDocument endpoints, request/response formats.\n\n" },

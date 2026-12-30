@@ -1,8 +1,8 @@
-const errorHandler = (err, req, res, next) => {
+// Express recognises error middleware by its 4-argument arity, so `_next` must stay.
+const errorHandler = (err, req, res, _next) => {
   console.error(`[Error] ${err.message}`);
   console.error(err.stack);
-  let statusCode =
-    res.statusCode && res.statusCode !== 200 ? res.statusCode : 500;
+  let statusCode = res.statusCode && res.statusCode !== 200 ? res.statusCode : 500;
   let message = err.message || "Internal server error";
   if (err.name === "CastError") {
     statusCode = 400;

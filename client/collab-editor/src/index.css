@@ -1,98 +1,132 @@
+/*
+  Converge design tokens: warm paper and ink, one vermilion accent.
+  Light is the default; [data-theme="dark"] swaps the same names for a warm charcoal. Components read only these
+  variables, so a palette change happens here and nowhere else.
+*/
 :root {
-  --bg-primary: #ffffff;
-  --bg-secondary: #f8fafc;
-  --bg-surface: #ffffff;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-ui:
+    -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, "Helvetica Neue",
+    sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --bg-primary: #fbf8f3;
+  --bg-secondary: #f3ede2;
+  --bg-surface: #fffdf9;
   --bg-elevated: #ffffff;
-  --bg-hover: #f1f5f9;
-  --bg-active: #e2e8f0;
-  
-  --editor-canvas-bg: #f8fafc;
-  --editor-paper-bg: #ffffff;
-  --editor-paper-border: #e2e8f0;
-  --editor-paper-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.03);
-  
-  --border-subtle: #f1f5f9;
-  --border-color: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --border-hover: #94a3b8;
-  
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-  --text-faint: #94a3b8;
-  
-  --accent-primary: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-subtle: #eef2ff;
-  --accent-border: #c7d2fe;
-  --accent-text: #4338ca;
+  --bg-hover: #eee6d8;
+  --bg-active: #e5dbc8;
 
-  --success-bg: #f0fdf4;
-  --success-text: #166534;
-  --success-border: #bbf7d0;
+  --editor-canvas-bg: #efe8db;
+  --editor-paper-bg: #fffdf9;
+  --editor-paper-border: #e2d8c5;
+  --editor-paper-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 18px 40px -18px rgba(70, 48, 20, 0.28),
+    0 2px 6px rgba(70, 48, 20, 0.06);
 
-  --warning-bg: #fffbeb;
-  --warning-text: #92400e;
-  --warning-border: #fde68a;
+  --border-subtle: #eee6d6;
+  --border-color: #e3d9c6;
+  --border-strong: #cdbfa6;
+  --border-hover: #b09f7e;
 
-  --danger-bg: #fef2f2;
-  --danger-text: #991b1b;
-  --danger-border: #fecaca;
-  --danger-primary: #ef4444;
+  --text-primary: #1f1a14;
+  --text-secondary: #4a4136;
+  --text-muted: #6b6052;
+  --text-faint: #8d8171;
+
+  --accent-primary: #c4381a;
+  --accent-hover: #a82e13;
+  --accent-subtle: #fbe8df;
+  --accent-border: #f0c3b2;
+  --accent-text: #a52c12;
+
+  --teal: #0d6b63;
+  --teal-subtle: #dff1ee;
+  --ochre: #b7791f;
+
+  --success-bg: #eaf5ec;
+  --success-text: #1e6b36;
+  --success-border: #b9dcc2;
+
+  --warning-bg: #fdf3dc;
+  --warning-text: #8a5a05;
+  --warning-border: #efd49a;
+
+  --danger-bg: #fdeceb;
+  --danger-text: #a3231b;
+  --danger-border: #f2c0bc;
+  --danger-primary: #d23a2f;
 
   --nav-height: 56px;
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
-  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+  --sidebar-width: 248px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+
+  --shadow-sm: 0 1px 2px rgba(70, 48, 20, 0.07);
+  --shadow-md: 0 6px 14px -4px rgba(70, 48, 20, 0.14), 0 2px 4px rgba(70, 48, 20, 0.05);
+  --shadow-lg: 0 16px 30px -10px rgba(70, 48, 20, 0.22), 0 4px 8px rgba(70, 48, 20, 0.05);
+  --shadow-xl: 0 28px 50px -16px rgba(70, 48, 20, 0.32), 0 6px 12px rgba(70, 48, 20, 0.06);
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 120ms;
+  --dur-med: 240ms;
+  --dur-slow: 480ms;
 }
 
 [data-theme="dark"] {
-  --bg-primary: #0b0f17;
-  --bg-secondary: #0f172a;
-  --bg-surface: #131d31;
-  --bg-elevated: #1a263e;
-  --bg-hover: #1e293b;
-  --bg-active: #334155;
-  
-  --editor-canvas-bg: #090d16;
-  --editor-paper-bg: #111827;
-  --editor-paper-border: #1f293d;
-  --editor-paper-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
-  
-  --border-subtle: #172033;
-  --border-color: #1e293b;
-  --border-strong: #334155;
-  --border-hover: #475569;
-  
-  --text-primary: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --text-faint: #64748b;
-  
-  --accent-primary: #6366f1;
-  --accent-hover: #818cf8;
-  --accent-subtle: rgba(99, 102, 241, 0.15);
-  --accent-border: rgba(99, 102, 241, 0.35);
-  --accent-text: #a5b4fc;
+  --bg-primary: #14110e;
+  --bg-secondary: #18140f;
+  --bg-surface: #1f1b15;
+  --bg-elevated: #27221a;
+  --bg-hover: #2b251c;
+  --bg-active: #383027;
 
-  --success-bg: rgba(34, 197, 94, 0.12);
-  --success-text: #4ade80;
-  --success-border: rgba(34, 197, 94, 0.25);
+  --editor-canvas-bg: #110e0b;
+  --editor-paper-bg: #1d1913;
+  --editor-paper-border: #2f2820;
+  --editor-paper-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 22px 44px -18px rgba(0, 0, 0, 0.7),
+    0 2px 6px rgba(0, 0, 0, 0.4);
 
-  --warning-bg: rgba(245, 158, 11, 0.12);
-  --warning-text: #fbbf24;
-  --warning-border: rgba(245, 158, 11, 0.25);
+  --border-subtle: #272117;
+  --border-color: #302a20;
+  --border-strong: #463d2f;
+  --border-hover: #6a5d47;
 
-  --danger-bg: rgba(239, 68, 68, 0.12);
-  --danger-text: #f87171;
-  --danger-border: rgba(239, 68, 68, 0.25);
-  --danger-primary: #ef4444;
+  --text-primary: #f6efe3;
+  --text-secondary: #d6cbb9;
+  --text-muted: #a99e8c;
+  --text-faint: #7f7566;
 
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
-  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.6);
+  --accent-primary: #d9441f;
+  --accent-hover: #ee5a34;
+  --accent-subtle: rgba(255, 122, 89, 0.14);
+  --accent-border: rgba(255, 122, 89, 0.34);
+  --accent-text: #ff9d82;
+
+  --teal: #4fd1c1;
+  --teal-subtle: rgba(79, 209, 193, 0.14);
+  --ochre: #e0a84a;
+
+  --success-bg: rgba(74, 190, 110, 0.13);
+  --success-text: #6fdc92;
+  --success-border: rgba(74, 190, 110, 0.28);
+
+  --warning-bg: rgba(240, 170, 40, 0.13);
+  --warning-text: #f3c35a;
+  --warning-border: rgba(240, 170, 40, 0.28);
+
+  --danger-bg: rgba(240, 90, 80, 0.13);
+  --danger-text: #ff8a80;
+  --danger-border: rgba(240, 90, 80, 0.28);
+  --danger-primary: #e5483c;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 6px 14px -4px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 16px 30px -10px rgba(0, 0, 0, 0.65);
+  --shadow-xl: 0 28px 50px -16px rgba(0, 0, 0, 0.75);
 }
 
 *,
@@ -103,14 +137,36 @@
   padding: 0;
 }
 
+html {
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+  font-family: var(--font-ui);
   background-color: var(--bg-secondary);
+  /* A faint paper grain: two soft radial washes, no image to download. */
+  background-image:
+    radial-gradient(1200px 600px at 8% -10%, rgba(196, 56, 26, 0.05), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(13, 107, 99, 0.05), transparent 60%);
+  background-attachment: fixed;
   color: var(--text-primary);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition:
+    background-color var(--dur-med) ease,
+    color var(--dur-med) ease;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 650;
+  letter-spacing: -0.015em;
 }
 
 button {
@@ -118,7 +174,9 @@ button {
   font-family: inherit;
 }
 
-input, textarea, select {
+input,
+textarea,
+select {
   font-family: inherit;
 }
 
@@ -127,10 +185,15 @@ a {
   color: inherit;
 }
 
-/* Custom modern scrollbars */
+::selection {
+  background: var(--accent-border);
+  color: var(--text-primary);
+}
+
+/* Scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -155,9 +218,10 @@ a {
   }
 }
 
+/* "clip", not "hidden": "hidden" turns these into scroll containers, and then nothing inside can stick to the top. */
 html,
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 button {
@@ -176,7 +240,7 @@ button {
 
 .skip-link {
   position: absolute;
-  top: -40px;
+  top: -48px;
   left: 0;
   background: var(--accent-primary);
   color: white;
@@ -192,4 +256,129 @@ button {
   top: 0;
 }
 
+/* ---------- Motion ---------- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes slide-in-right {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes pulse-dot {
+  0% {
+    box-shadow: 0 0 0 0 currentColor;
+  }
+  70% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@keyframes spin-in {
+  from {
+    transform: rotate(-90deg) scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(0) scale(1);
+    opacity: 1;
+  }
+}
 
+.anim-rise {
+  animation: rise var(--dur-slow) var(--ease-out) both;
+}
+.anim-fade {
+  animation: fade var(--dur-med) ease both;
+}
+.anim-pop {
+  animation: pop var(--dur-med) var(--ease-spring) both;
+}
+/* Children enter one after another: set --i on each (0, 1, 2 ...). */
+.stagger > * {
+  animation: rise var(--dur-slow) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+/* A route change: the new page eases in. */
+.page-enter {
+  animation: rise 360ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

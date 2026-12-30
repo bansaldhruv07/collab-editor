@@ -1,0 +1,24 @@
+killed    embed counted as length 0
+            first failing test: test/hardening.test.ts > length bookkeeping for concurrent embeds > measures an edit against the document as it was at i
+killed    history boundary off by one
+            first failing test: test/fuzz.test.ts > convergence (property-based) > converges even when the network duplicates, reorders and drops messag
+killed    client table FIFO not LRU
+            first failing test: test/hardening.test.ts > history window boundaries > forgets the least recently ACTIVE client first (recency, not first-
+killed    retain/delete accept non-integers
+            first failing test: test/hardening.test.ts > hostile input is rejected, never applied > rejects non-integer, unsafe, and attribute-carrying 
+killed    attributes allowed on delete
+            first failing test: test/hardening.test.ts > hostile input is rejected, never applied > rejects non-integer, unsafe, and attribute-carrying 
+killed    __proto__ allowed in attributes
+            first failing test: test/hardening.test.ts > hostile input is rejected, never applied > rejects attribute keys that could change an object's
+killed    server tie-break flipped
+            first failing test: test/fuzz.test.ts > convergence (property-based) > all clients converge with the server under random concurrent edits
+killed    client buffer not adjusted
+            first failing test: test/fuzz.test.ts > convergence (property-based) > all clients converge with the server under random concurrent edits
+killed    rebase keeps old base revision
+            first failing test: test/fuzz.test.ts > convergence (property-based) > converges even when the network duplicates, reorders and drops messag
+killed    duplicate check removed
+            first failing test: test/hardening.test.ts > history window boundaries > forgets the least recently ACTIVE client first (recency, not first-
+killed    server returns stored ops uncopied
+            first failing test: test/hardening.test.ts > aliasing: callers cannot change the engine's state afterwards > hands out copies: changing a re
+(node:18816) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)

@@ -1,8 +1,6 @@
 function Spinner({ size = 40 }) {
   return (
-    <div
-      style={{ display: "flex", justifyContent: "center", padding: "60px 0" }}
-    >
+    <div style={{ display: "flex", justifyContent: "center", padding: "60px 0" }}>
       <div
         style={{
           width: size,

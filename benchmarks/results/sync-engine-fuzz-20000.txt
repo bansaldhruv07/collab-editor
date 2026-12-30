@@ -1,0 +1,15 @@
+﻿start: 2026-11-22T18:14:09.4185507+05:30
+
+> @converge/sync-engine@0.1.0 fuzz
+> node scripts/fuzz.mjs 20000
+
+
+ RUN  v5.1.1 collab-editor/packages/sync-engine
+
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  18:14:13
+   Duration  59.55s (tests 100%)
+
+end: 2026-11-22T18:15:13.3974236+05:30

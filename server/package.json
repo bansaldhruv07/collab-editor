@@ -4,8 +4,16 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
-    "dev": "nodemon index.js"
+    "start": "node dist/index.js",
+    "dev": "tsx watch index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "predev": "npm run build -w @converge/sync-engine",
+    "pretest": "npm run build -w @converge/sync-engine",
+    "prebuild": "npm run build -w @converge/sync-engine",
+    "pretypecheck": "npm run build -w @converge/sync-engine"
   },
   "keywords": [],
   "author": "",
@@ -23,9 +31,18 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.3.3",
     "morgan": "^1.10.1",
-    "socket.io": "^4.8.3"
+    "socket.io": "^4.8.3",
+    "zod": "^4.6.7",
+    "@converge/sync-engine": "*"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^22.10.0",
+    "@types/supertest": "^6.0.3",
+    "mongodb-memory-server": "^12.1.0",
+    "socket.io-client": "^4.8.3",
+    "supertest": "^7.1.4",
+    "tsx": "^4.20.6",
+    "vitest": "^5.1.1"
   }
 }

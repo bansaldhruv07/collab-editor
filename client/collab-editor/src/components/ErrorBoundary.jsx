@@ -46,19 +46,30 @@ class ErrorBoundary extends Component {
             background: "var(--bg-primary)",
           }}
         >
-          <div style={{
-            width: "56px",
-            height: "56px",
-            borderRadius: "14px",
-            background: "var(--danger-bg)",
-            border: "1px solid var(--danger-border)",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            marginBottom: "16px",
-            color: "var(--danger-primary)",
-          }}>
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <div
+            style={{
+              width: "56px",
+              height: "56px",
+              borderRadius: "14px",
+              background: "var(--danger-bg)",
+              border: "1px solid var(--danger-border)",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              marginBottom: "16px",
+              color: "var(--danger-primary)",
+            }}
+          >
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
               <line x1="12" y1="9" x2="12" y2="13" />
               <line x1="12" y1="17" x2="12.01" y2="17" />
@@ -86,8 +97,8 @@ class ErrorBoundary extends Component {
               marginBottom: "24px",
             }}
           >
-            An unexpected error occurred in this part of the app. Your work has
-            been saved. Try refreshing or clicking the button below.
+            An unexpected error occurred in this part of the app. Your work has been saved. Try
+            refreshing or clicking the button below.
           </p>
 
           {import.meta.env.DEV && this.state.error && (

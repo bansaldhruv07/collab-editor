@@ -1,15 +1,9 @@
-const Notification = require('../models/Notification');
+const Notification = require("../models/Notification");
 
-const createNotification = async (io, {
-  recipientId,
-  type,
-  title,
-  message,
-  link = '',
-  senderId = null,
-  senderName = '',
-  metadata = {},
-}) => {
+const createNotification = async (
+  io,
+  { recipientId, type, title, message, link = "", senderId = null, senderName = "", metadata = {} },
+) => {
   try {
     const notification = await Notification.create({
       recipient: recipientId,
@@ -23,7 +17,7 @@ const createNotification = async (io, {
     });
 
     if (io) {
-      io.to(`user:${recipientId}`).emit('new-notification', {
+      io.to(`user:${recipientId}`).emit("new-notification", {
         _id: notification._id,
         type: notification.type,
         title: notification.title,
@@ -37,7 +31,7 @@ const createNotification = async (io, {
 
     return notification;
   } catch (err) {
-    console.error('Notification error:', err.message);
+    console.error("Notification error:", err.message);
     return null;
   }
 };

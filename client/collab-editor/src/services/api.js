@@ -18,14 +18,14 @@ api.interceptors.response.use(
   (error) => {
     const status = error.response?.status;
 
-    if (status === 401) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      window.location.href = '/login';
+    if (status === 401 && !error.config?.url?.startsWith("/auth/")) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      window.location.href = "/login";
     }
 
     if (status === 429) {
-      const retryAfter = error.response?.headers['retry-after'];
+      const retryAfter = error.response?.headers["retry-after"];
       error.retryAfter = retryAfter ? parseInt(retryAfter) : 60;
       error.isRateLimited = true;
     }

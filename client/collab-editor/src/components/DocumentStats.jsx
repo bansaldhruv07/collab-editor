@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-function DocumentStats({ quill, documentId, createdAt, updatedAt, onClose }) {
+function DocumentStats({ quill, createdAt, updatedAt, onClose }) {
   const [stats, setStats] = useState({
     words: 0,
     characters: 0,
@@ -11,17 +11,12 @@ function DocumentStats({ quill, documentId, createdAt, updatedAt, onClose }) {
   const computeStats = useCallback(() => {
     if (!quill) return;
     const text = quill.getText();
-    const words = text.trim()
-      ? text.trim().split(/\s+/).filter(Boolean).length
-      : 0;
+    const words = text.trim() ? text.trim().split(/\s+/).filter(Boolean).length : 0;
     const characters = text.length - 1;
     const charactersNoSpaces = text.replace(/\s/g, "").length;
-    const paragraphs = text
-      .split("\n")
-      .filter((line) => line.trim().length > 0).length;
+    const paragraphs = text.split("\n").filter((line) => line.trim().length > 0).length;
     const sentences =
-      (text.match(/[.!?]+\s/g) || []).length +
-      (text.trim().match(/[.!?]$/) ? 1 : 0);
+      (text.match(/[.!?]+\s/g) || []).length + (text.trim().match(/[.!?]$/) ? 1 : 0);
     const readingTime = Math.max(1, Math.ceil(words / 238));
     setStats({
       words,
@@ -64,7 +59,14 @@ function DocumentStats({ quill, documentId, createdAt, updatedAt, onClose }) {
       }}
     >
       <div style={{ padding: "20px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: "20px",
+          }}
+        >
           <h3
             style={{
               fontSize: "15px",
@@ -103,27 +105,11 @@ function DocumentStats({ quill, documentId, createdAt, updatedAt, onClose }) {
           }}
         >
           <StatCard label="Words" value={stats.words.toLocaleString()} accent />
-          <StatCard
-            label="Characters"
-            value={stats.characters.toLocaleString()}
-          />
-          <StatCard
-            label="No spaces"
-            value={stats.charactersNoSpaces.toLocaleString()}
-          />
-          <StatCard
-            label="Paragraphs"
-            value={stats.paragraphs.toLocaleString()}
-          />
-          <StatCard
-            label="Sentences"
-            value={stats.sentences.toLocaleString()}
-          />
-          <StatCard
-            label="Read time"
-            value={`~${stats.readingTime} min`}
-            accent
-          />
+          <StatCard label="Characters" value={stats.characters.toLocaleString()} />
+          <StatCard label="No spaces" value={stats.charactersNoSpaces.toLocaleString()} />
+          <StatCard label="Paragraphs" value={stats.paragraphs.toLocaleString()} />
+          <StatCard label="Sentences" value={stats.sentences.toLocaleString()} />
+          <StatCard label="Read time" value={`~${stats.readingTime} min`} accent />
         </div>
         {}
         <div style={{ borderTop: "1px solid var(--border-color)", marginBottom: "16px" }} />

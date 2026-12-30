@@ -1,0 +1,5 @@
+date: 2026-11-22T16:40:22+05:30
+node: v26.13.0
+os: Microsoft Windows 11 Home Single Language
+cpu: 12th Gen Intel(R) Core(TM) i5-12450H (8 cores, 12 threads)
+ram_gb: 7.6

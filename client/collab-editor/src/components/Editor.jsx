@@ -2,6 +2,8 @@ import { useEffect, useRef, forwardRef, useImperativeHandle } from "react";
 import Quill from "quill";
 import "quill/dist/quill.snow.css";
 import "../styles/editor.css";
+import { RemoteCursorLayer } from "./remoteCursors";
+import { TOO_LARGE_MESSAGE, isTooLargeToSync } from "../utils/editLimits";
 const TOOLBAR_OPTIONS = [
   [{ header: [1, 2, 3, false] }],
   ["bold", "italic", "underline", "strike"],
@@ -12,188 +14,93 @@ const TOOLBAR_OPTIONS = [
   ["clean"],
 ];
 const Editor = forwardRef(function Editor(
-  { documentId, initialContent, onSave, onChange, onCursorMove, onSelectionChange, wordCount },
-  ref
+  { onChange, onCursorMove, onSelectionChange, onRejected },
+  ref,
 ) {
-    const editorRef = useRef(null);
-    const quillRef = useRef(null);
-    useImperativeHandle(ref, () => ({
-      getContent: () => {
-        if (!quillRef.current) return { delta: "", html: "" };
-        return {
-          delta: JSON.stringify(quillRef.current.getContents()),
-          html: quillRef.current.root.innerHTML,
-        };
-      },
-      setContent: (deltaString) => {
-        if (!quillRef.current) return;
-        try {
-          const delta = JSON.parse(deltaString);
-          quillRef.current.setContents(delta, "api");
-        } catch {
-          quillRef.current.setText(deltaString, "api");
-        }
-      },
-      applyDelta: (delta) => {
-        if (!quillRef.current) return;
-        const currentSelection = quillRef.current.getSelection();
-        quillRef.current.updateContents(delta, "api");
-        if (currentSelection) {
-          quillRef.current.setSelection(currentSelection, "api");
-        }
-      },
-      getQuill: () => quillRef.current,
-      focus: () => {
-        if (quillRef.current) {
-          quillRef.current.focus();
-        }
-      },
-      setCursor: (userId, range, color, name) => {
-        if (!quillRef.current) return;
-        const existingCursor = document.querySelector(
-          `[data-cursor-id="${userId}"]`
-        );
-        if (existingCursor) existingCursor.remove();
-        if (!range) return;
-        const bounds = quillRef.current.getBounds(range.index);
-        if (!bounds) return;
-        const cursor = document.createElement('div');
-        cursor.setAttribute('data-cursor-id', userId);
-        cursor.style.cssText = `
-          position: absolute;
-          left: ${bounds.left}px;
-          top: ${bounds.top}px;
-          height: ${bounds.height}px;
-          width: 2px;
-          background: ${color};
-          pointer-events: none;
-          z-index: 10;
-        `;
-        const label = document.createElement('div');
-        label.textContent = name;
-        label.style.cssText = `
-          position: absolute;
-          top: -20px;
-          left: 0;
-          background: ${color};
-          color: white;
-          font-size: 11px;
-          padding: 2px 6px;
-          border-radius: 4px;
-          white-space: nowrap;
-          pointer-events: none;
-        `;
-        cursor.appendChild(label);
-        quillRef.current.root.style.position = 'relative';
-        quillRef.current.root.appendChild(cursor);
-      },
-      setSelection: (userId, range, color, name) => {
-        if (!quillRef.current) return;
-        const existing = quillRef.current.root.querySelectorAll(
-          `[data-selection-id="${userId}"]`
-        );
-        existing.forEach(el => el.remove());
-        if (!range || range.length === 0) return;
-        try {
-          const startBounds = quillRef.current.getBounds(range.index);
-          const endBounds = quillRef.current.getBounds(range.index + range.length);
-          if (!startBounds || !endBounds) return;
-          const highlight = document.createElement('div');
-          highlight.setAttribute('data-selection-id', userId);
-          const top = Math.min(startBounds.top, endBounds.top);
-          const left = range.index === range.index + range.length
-            ? startBounds.left
-            : 0;
-          const width = startBounds.top === endBounds.top
-            ? endBounds.left - startBounds.left
-            : quillRef.current.root.offsetWidth;
-          const height = endBounds.top - startBounds.top + endBounds.height;
-          highlight.style.cssText = `
-            position: absolute;
-            top: ${top}px;
-            left: ${left}px;
-            width: ${Math.max(width, 20)}px;
-            height: ${Math.max(height, startBounds.height)}px;
-            background: ${color}26;
-            border: 1px solid ${color}60;
-            border-radius: 2px;
-            pointer-events: none;
-            z-index: 5;
-          `;
-          const label = document.createElement('div');
-          label.textContent = name;
-          label.style.cssText = `
-            position: absolute;
-            top: -18px;
-            left: 0;
-            background: ${color};
-            color: white;
-            font-size: 10px;
-            padding: 1px 5px;
-            border-radius: 3px;
-            white-space: nowrap;
-            pointer-events: none;
-            font-family: sans-serif;
-          `;
-          highlight.appendChild(label);
-          quillRef.current.root.style.position = 'relative';
-          quillRef.current.root.appendChild(highlight);
-        } catch (err) {}
-      },
-    }));
-    useEffect(() => {
-      if (quillRef.current) return;
-      const quill = new Quill(editorRef.current, {
-        theme: "snow",
-        modules: {
-          toolbar: TOOLBAR_OPTIONS,
-        },
-        placeholder: "Start writing...",
-      });
-      quillRef.current = quill;
-      if (initialContent) {
-        try {
-          const delta = JSON.parse(initialContent);
-          quill.setContents(delta);
-        } catch {
-          quill.setText(initialContent);
-        }
+  const editorRef = useRef(null);
+  const quillRef = useRef(null);
+  const cursorsRef = useRef(null);
+  // Quill's listeners are registered once, so they read the newest handlers from here instead of capturing old ones.
+  const handlers = useRef({});
+  handlers.current = { onChange, onCursorMove, onSelectionChange, onRejected };
+  useImperativeHandle(ref, () => ({
+    getContent: () => {
+      if (!quillRef.current) return { delta: "", html: "" };
+      return {
+        delta: JSON.stringify(quillRef.current.getContents()),
+        html: quillRef.current.root.innerHTML,
+      };
+    },
+    setContent: (deltaString) => {
+      if (!quillRef.current) return;
+      try {
+        const delta = JSON.parse(deltaString);
+        quillRef.current.setContents(delta, "api");
+      } catch {
+        quillRef.current.setText(deltaString, "api");
       }
-      quill.on("text-change", (delta, oldDelta, source) => {
-        if (source !== "user") return;
-        const html = quill.root.innerHTML;
-        if (onChange) {
-          onChange(delta, html);
-        }
-      });
-      quill.on("selection-change", (range, oldRange, source) => {
-        if (source !== "user") return;
-        if (onCursorMove) {
-          onCursorMove(range);
-        }
-        if (onSelectionChange) {
-          onSelectionChange(range);
-        }
-      });
-    }, []);
-    useEffect(() => {
-      if (quillRef.current && initialContent) {
-        const currentLength = quillRef.current.getLength();
-        if (currentLength <= 1) {
-          try {
-            const delta = JSON.parse(initialContent);
-            quillRef.current.setContents(delta);
-          } catch {
-            quillRef.current.setText(initialContent);
-          }
-        }
+      // A freshly loaded document has no history: undoing past the load would blank the editor.
+      quillRef.current.history.clear();
+    },
+    // Quill moves the caret and selection to follow an API change, so we must not "restore" an old position.
+    applyDelta: (delta) => {
+      quillRef.current?.updateContents(delta, "api");
+    },
+    /** Read-only until the document has loaded, so nobody types into a blank editor. */
+    enable: (enabled) => {
+      quillRef.current?.enable(enabled);
+    },
+    getQuill: () => quillRef.current,
+    focus: () => {
+      if (quillRef.current) {
+        quillRef.current.focus();
       }
-    }, [initialContent]);
-    return (
-      <div className="document-sheet">
-        <div ref={editorRef} style={{ flex: 1, display: "flex", flexDirection: "column" }} />
-      </div>
-    );
-  },
-);
+    },
+    setCursor: (userId, range, color, name) => {
+      cursorsRef.current?.setCursor(userId, range, color, name);
+    },
+    setSelection: (userId, range, color, name) => {
+      cursorsRef.current?.setSelection(userId, range, color, name);
+    },
+  }));
+  useEffect(() => {
+    if (quillRef.current) return;
+    const quill = new Quill(editorRef.current, {
+      theme: "snow",
+      modules: {
+        toolbar: TOOLBAR_OPTIONS,
+        // Undo only what THIS person typed. Without `userOnly`, other people's edits (applied as "api" changes) land on
+        // the undo stack too, and Ctrl+Z would remove their words. With it, Quill also shifts the stack past every
+        // remote edit, so an undo still hits the right place in a document that changed under it.
+        history: { userOnly: true, delay: 1000, maxStack: 200 },
+      },
+      placeholder: "Start writing...",
+    });
+    quillRef.current = quill;
+    cursorsRef.current = new RemoteCursorLayer(quill);
+    quill.enable(false); // the sync session enables it once the document has loaded
+    quill.on("text-change", (delta, oldDelta, source) => {
+      // Every change, ours or remote, moves other people's carets with the text.
+      cursorsRef.current?.follow(delta);
+      if (source !== "user") return;
+      // Taken straight back out, before the sync session hears of it: it could never be sent.
+      if (isTooLargeToSync(delta)) {
+        quill.updateContents(delta.invert(oldDelta), "api");
+        handlers.current.onRejected?.(TOO_LARGE_MESSAGE);
+        return;
+      }
+      handlers.current.onChange?.(delta, quill.root.innerHTML);
+    });
+    quill.on("selection-change", (range, oldRange, source) => {
+      if (source !== "user") return;
+      handlers.current.onCursorMove?.(range);
+      handlers.current.onSelectionChange?.(range);
+    });
+  }, []);
+  return (
+    <div className="document-sheet">
+      <div ref={editorRef} style={{ flex: 1, display: "flex", flexDirection: "column" }} />
+    </div>
+  );
+});
 export default Editor;

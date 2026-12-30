@@ -2,7 +2,78 @@ import { useState, useEffect } from "react";
 import documentService from "../services/documentService";
 import { useToast } from "./Toast";
 import Spinner from "./Spinner";
-function VersionHistoryPanel({ documentId, isOwner, onRestore, onClose, showVersionHistory }) {
+import { sanitizeHtml } from "../utils/sanitizeHtml";
+import { diffSegments, summarize, versionText } from "../utils/versionDiff";
+
+const DIFF_STYLE = {
+  insert: { background: "var(--success-bg)", color: "var(--success-text)" },
+  delete: {
+    background: "var(--danger-bg)",
+    color: "var(--danger-text)",
+    textDecoration: "line-through",
+  },
+  equal: { color: "var(--text-primary)" },
+};
+
+/** The rendered preview of a version, or its plain text when none was stored. */
+function previewProps({ htmlContent, content }) {
+  const html = sanitizeHtml(htmlContent);
+  if (html) return { dangerouslySetInnerHTML: { __html: html } };
+  const text = versionText(content ?? "");
+  return { children: text ? text.slice(0, 500) : <em>No preview available</em> };
+}
+
+/** The text changes between a saved version and the document as it is now. */
+function VersionDiff({ versionContent, currentContent }) {
+  const segments = diffSegments(versionContent, currentContent);
+  const { added, removed } = summarize(segments);
+  if (added === 0 && removed === 0) {
+    return <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>Same text as now.</p>;
+  }
+  return (
+    <div>
+      <p style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "6px" }}>
+        Since this version: <strong style={{ color: "var(--success-text)" }}>+{added}</strong>{" "}
+        <strong style={{ color: "var(--danger-text)" }}>-{removed}</strong> characters
+      </p>
+      <div
+        data-testid="version-diff"
+        style={{
+          fontSize: "12px",
+          lineHeight: 1.6,
+          whiteSpace: "pre-wrap",
+          wordBreak: "break-word",
+          maxHeight: "180px",
+          overflowY: "auto",
+          background: "var(--bg-surface)",
+          border: "1px solid var(--border-color)",
+          borderRadius: "6px",
+          padding: "8px",
+        }}
+      >
+        {segments.map((segment, i) => (
+          <span key={i} style={DIFF_STYLE[segment.type]}>
+            {segment.text}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function VersionHistoryPanel({
+  documentId,
+  isOwner,
+  canEdit = true,
+  onRestore,
+  onClose,
+  showVersionHistory,
+  getCurrentContent,
+}) {
+  const [newName, setNewName] = useState("");
+  const [naming, setNaming] = useState(false);
+  const [showDiff, setShowDiff] = useState(false);
+  const [renameText, setRenameText] = useState(null);
   const [versions, setVersions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [previewVersion, setPreviewVersion] = useState(null);
@@ -22,13 +93,41 @@ function VersionHistoryPanel({ documentId, isOwner, onRestore, onClose, showVers
       setLoading(true);
       const data = await documentService.getVersions(documentId);
       setVersions(data.versions);
-    } catch (err) {
+    } catch {
       addToast("Failed to load version history", "error");
     } finally {
       setLoading(false);
     }
   };
+  const handleNameVersion = async (event) => {
+    event.preventDefault();
+    const label = newName.trim();
+    if (!label) return;
+    try {
+      setNaming(true);
+      await documentService.createNamedVersion(documentId, label);
+      setNewName("");
+      addToast(`Saved the version "${label}"`, "success");
+      await fetchVersions();
+    } catch (err) {
+      addToast(err.response?.data?.message || "Failed to save the version", "error");
+    } finally {
+      setNaming(false);
+    }
+  };
+  const handleRename = async (versionId) => {
+    const label = (renameText ?? "").trim();
+    try {
+      await documentService.renameVersion(documentId, versionId, label);
+      setRenameText(null);
+      await fetchVersions();
+    } catch (err) {
+      addToast(err.response?.data?.message || "Failed to rename the version", "error");
+    }
+  };
   const handlePreview = async (version) => {
+    setShowDiff(false);
+    setRenameText(null);
     if (previewVersion?._id === version._id) {
       setPreviewVersion(null);
       return;
@@ -37,7 +136,7 @@ function VersionHistoryPanel({ documentId, isOwner, onRestore, onClose, showVers
       setPreviewLoading(true);
       const data = await documentService.getVersion(documentId, version._id);
       setPreviewVersion(data);
-    } catch (err) {
+    } catch {
       addToast("Failed to load version", "error");
     } finally {
       setPreviewLoading(false);
@@ -57,10 +156,7 @@ function VersionHistoryPanel({ documentId, isOwner, onRestore, onClose, showVers
       onRestore(data.content);
       onClose();
     } catch (err) {
-      addToast(
-        err.response?.data?.message || "Failed to restore version",
-        "error",
-      );
+      addToast(err.response?.data?.message || "Failed to restore version", "error");
     } finally {
       setRestoring(false);
     }
@@ -89,23 +185,25 @@ function VersionHistoryPanel({ documentId, isOwner, onRestore, onClose, showVers
     });
   };
   return (
-    <div style={{
-      position: 'fixed',
-      right: isMobile ? 0 : 0,
-      bottom: isMobile ? 0 : 0,
-      top: isMobile ? 'auto' : 'var(--nav-height, 56px)',
-      left: isMobile ? 0 : 'auto',
-      width: isMobile ? '100%' : '320px',
-      height: isMobile ? '65vh' : 'auto',
-      background: 'var(--bg-surface)',
-      borderLeft: isMobile ? 'none' : '1px solid var(--border-color)',
-      borderTop: isMobile ? '1px solid var(--border-color)' : 'none',
-      borderRadius: isMobile ? '16px 16px 0 0' : '0',
-      display: 'flex',
-      flexDirection: 'column',
-      zIndex: 40,
-      boxShadow: 'var(--shadow-xl)',
-    }}>
+    <div
+      style={{
+        position: "fixed",
+        right: isMobile ? 0 : 0,
+        bottom: isMobile ? 0 : 0,
+        top: isMobile ? "auto" : "var(--nav-height, 56px)",
+        left: isMobile ? 0 : "auto",
+        width: isMobile ? "100%" : "320px",
+        height: isMobile ? "65vh" : "auto",
+        background: "var(--bg-surface)",
+        borderLeft: isMobile ? "none" : "1px solid var(--border-color)",
+        borderTop: isMobile ? "1px solid var(--border-color)" : "none",
+        borderRadius: isMobile ? "16px 16px 0 0" : "0",
+        display: "flex",
+        flexDirection: "column",
+        zIndex: 40,
+        boxShadow: "var(--shadow-xl)",
+      }}
+    >
       <div
         style={{
           padding: "20px",
@@ -117,7 +215,14 @@ function VersionHistoryPanel({ documentId, isOwner, onRestore, onClose, showVers
         }}
       >
         <div>
-          <h3 style={{ fontSize: "15px", fontWeight: "650", color: "var(--text-primary)", letterSpacing: "-0.01em" }}>
+          <h3
+            style={{
+              fontSize: "15px",
+              fontWeight: "650",
+              color: "var(--text-primary)",
+              letterSpacing: "-0.01em",
+            }}
+          >
             Version history
           </h3>
           <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
@@ -139,6 +244,52 @@ function VersionHistoryPanel({ documentId, isOwner, onRestore, onClose, showVers
           ✕
         </button>
       </div>
+      {canEdit && (
+        <form
+          onSubmit={handleNameVersion}
+          style={{
+            display: "flex",
+            gap: "6px",
+            padding: "10px 12px",
+            borderBottom: "1px solid var(--border-color)",
+          }}
+        >
+          <input
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            maxLength={100}
+            placeholder="Name the current text"
+            aria-label="Name for a new version"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              padding: "6px 8px",
+              fontSize: "13px",
+              border: "1px solid var(--border-color)",
+              borderRadius: "6px",
+              background: "var(--bg-surface)",
+              color: "var(--text-primary)",
+            }}
+          />
+          <button
+            type="submit"
+            disabled={naming || newName.trim() === ""}
+            style={{
+              padding: "6px 10px",
+              fontSize: "12px",
+              fontWeight: 500,
+              border: "none",
+              borderRadius: "6px",
+              background: "var(--accent-primary)",
+              color: "#fff",
+              cursor: naming || newName.trim() === "" ? "not-allowed" : "pointer",
+              opacity: naming || newName.trim() === "" ? 0.6 : 1,
+            }}
+          >
+            Save
+          </button>
+        </form>
+      )}
       <div style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
         {loading && <Spinner size={28} />}
         {!loading && versions.length === 0 && (
@@ -152,7 +303,8 @@ function VersionHistoryPanel({ documentId, isOwner, onRestore, onClose, showVers
             <div style={{ fontSize: "32px", marginBottom: "8px" }}>📋</div>
             <p style={{ fontSize: "14px" }}>No versions yet</p>
             <p style={{ fontSize: "12px", marginTop: "4px" }}>
-              Versions are created each time you save
+              One is saved automatically every few minutes while you type. Name the current text
+              above to keep it.
             </p>
           </div>
         )}
@@ -176,7 +328,9 @@ function VersionHistoryPanel({ documentId, isOwner, onRestore, onClose, showVers
                 padding: "12px 14px",
                 cursor: "pointer",
                 background:
-                  previewVersion?._id === version._id ? "var(--accent-subtle)" : "var(--bg-surface)",
+                  previewVersion?._id === version._id
+                    ? "var(--accent-subtle)"
+                    : "var(--bg-surface)",
                 transition: "background 0.15s",
               }}
               onMouseEnter={(e) => {
@@ -224,8 +378,7 @@ function VersionHistoryPanel({ documentId, isOwner, onRestore, onClose, showVers
                     )}
                   </p>
                   <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-                    {version.savedBy?.name || "Unknown"} ·{" "}
-                    {timeAgo(version.savedAt)}
+                    {version.savedBy?.name || "Unknown"} · {timeAgo(version.savedAt)}
                   </p>
                 </div>
                 <span
@@ -233,9 +386,7 @@ function VersionHistoryPanel({ documentId, isOwner, onRestore, onClose, showVers
                     fontSize: "12px",
                     color: "var(--text-faint)",
                     transform:
-                      previewVersion?._id === version._id
-                        ? "rotate(180deg)"
-                        : "rotate(0deg)",
+                      previewVersion?._id === version._id ? "rotate(180deg)" : "rotate(0deg)",
                     transition: "transform 0.2s",
                     flexShrink: 0,
                     marginTop: "2px",
@@ -283,12 +434,73 @@ function VersionHistoryPanel({ documentId, isOwner, onRestore, onClose, showVers
                         marginBottom: "10px",
                         position: "relative",
                       }}
-                      dangerouslySetInnerHTML={{
-                        __html:
-                          previewVersion.htmlContent ||
-                          '<em style="color:var(--text-faint)">No preview available</em>',
-                      }}
+                      {...previewProps(previewVersion)}
                     />
+                    <button
+                      onClick={() => setShowDiff((shown) => !shown)}
+                      style={{
+                        width: "100%",
+                        padding: "6px",
+                        marginBottom: "8px",
+                        background: "var(--bg-surface)",
+                        border: "1px solid var(--border-color)",
+                        borderRadius: "6px",
+                        fontSize: "12px",
+                        color: "var(--text-secondary)",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {showDiff ? "Hide changes" : "Show changes since this version"}
+                    </button>
+                    {showDiff && (
+                      <div style={{ marginBottom: "10px" }}>
+                        <VersionDiff
+                          versionContent={previewVersion.content}
+                          currentContent={getCurrentContent ? getCurrentContent() : ""}
+                        />
+                      </div>
+                    )}
+                    {!canEdit ? null : renameText === null ? (
+                      <button
+                        onClick={() => setRenameText(version.label || "")}
+                        style={{
+                          background: "none",
+                          border: "none",
+                          padding: 0,
+                          marginBottom: "10px",
+                          fontSize: "11px",
+                          color: "var(--accent-primary)",
+                          cursor: "pointer",
+                        }}
+                      >
+                        {version.label ? "Rename" : "Give this version a name"}
+                      </button>
+                    ) : (
+                      <div style={{ display: "flex", gap: "6px", marginBottom: "10px" }}>
+                        <input
+                          value={renameText}
+                          onChange={(e) => setRenameText(e.target.value)}
+                          maxLength={100}
+                          aria-label="Version name"
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            padding: "4px 6px",
+                            fontSize: "12px",
+                            border: "1px solid var(--border-color)",
+                            borderRadius: "6px",
+                            background: "var(--bg-surface)",
+                            color: "var(--text-primary)",
+                          }}
+                        />
+                        <button
+                          onClick={() => handleRename(version._id)}
+                          style={{ fontSize: "12px" }}
+                        >
+                          Save
+                        </button>
+                      </div>
+                    )}
                     <p
                       style={{
                         fontSize: "11px",

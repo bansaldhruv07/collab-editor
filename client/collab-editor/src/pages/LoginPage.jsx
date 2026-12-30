@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { hasPendingJoin } from "../utils/shareLink";
 import { useAuth } from "../context/AuthContext";
 import Input from "../components/Input";
 import Button from "../components/Button";
 import Alert from "../components/Alert";
-import RateLimitBanner from '../components/RateLimitBanner';
+import RateLimitBanner from "../components/RateLimitBanner";
 function LoginPage() {
   const [formData, setFormData] = useState({
     email: "",
@@ -30,13 +31,13 @@ function LoginPage() {
     try {
       setLoading(true);
       await login(formData.email, formData.password);
-      navigate("/dashboard");
+      navigate(hasPendingJoin() ? "/join" : "/dashboard");
     } catch (err) {
       if (err.isRateLimited) {
         setRateLimitSeconds(err.retryAfter || 60);
-        setError('');
+        setError("");
       } else {
-        setError(err.response?.data?.message || 'Login failed');
+        setError(err.response?.data?.message || "Login failed");
       }
     } finally {
       setLoading(false);
@@ -78,7 +79,16 @@ function LoginPage() {
               boxShadow: "0 8px 16px rgba(79, 70, 229, 0.2)",
             }}
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
               <polyline points="14 2 14 8 20 8" />
               <line x1="16" y1="13" x2="8" y2="13" />
@@ -86,7 +96,14 @@ function LoginPage() {
               <polyline points="10 9 9 9 8 9" />
             </svg>
           </div>
-          <h1 style={{ fontSize: "24px", fontWeight: "700", color: "var(--text-primary)", letterSpacing: "-0.02em" }}>
+          <h1
+            style={{
+              fontSize: "24px",
+              fontWeight: "700",
+              color: "var(--text-primary)",
+              letterSpacing: "-0.02em",
+            }}
+          >
             Welcome back
           </h1>
           <p style={{ color: "var(--text-secondary)", fontSize: "14px", marginTop: "4px" }}>
@@ -95,10 +112,7 @@ function LoginPage() {
         </div>
         <Alert message={error} type="error" />
         {rateLimitSeconds > 0 && (
-          <RateLimitBanner
-            retryAfter={rateLimitSeconds}
-            onRetry={() => setRateLimitSeconds(0)}
-          />
+          <RateLimitBanner retryAfter={rateLimitSeconds} onRetry={() => setRateLimitSeconds(0)} />
         )}
         <form onSubmit={handleSubmit}>
           <Input
@@ -130,7 +144,10 @@ function LoginPage() {
           }}
         >
           Don't have an account?{" "}
-          <Link to="/register" style={{ color: "var(--accent-primary)", fontWeight: "500", textDecoration: "none" }}>
+          <Link
+            to="/register"
+            style={{ color: "var(--accent-primary)", fontWeight: "500", textDecoration: "none" }}
+          >
             Create one
           </Link>
         </p>

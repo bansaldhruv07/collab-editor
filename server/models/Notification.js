@@ -1,20 +1,15 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
 const notificationSchema = new mongoose.Schema(
   {
     recipient: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+      ref: "User",
       required: true,
     },
     type: {
       type: String,
-      enum: [
-        'document_shared',
-        'collaborator_added',
-        'document_restored',
-        'mention',
-      ],
+      enum: ["document_shared", "collaborator_added", "document_restored", "mention"],
       required: true,
     },
     title: {
@@ -31,15 +26,15 @@ const notificationSchema = new mongoose.Schema(
     },
     link: {
       type: String,
-      default: '',
+      default: "",
     },
     sender: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+      ref: "User",
     },
     senderName: {
       type: String,
-      default: '',
+      default: "",
     },
     metadata: {
       type: mongoose.Schema.Types.Mixed,
@@ -48,9 +43,9 @@ const notificationSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 notificationSchema.index({ recipient: 1, read: 1, createdAt: -1 });
 
-module.exports = mongoose.model('Notification', notificationSchema);
+module.exports = mongoose.model("Notification", notificationSchema);

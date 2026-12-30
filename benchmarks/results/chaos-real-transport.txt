@@ -1,0 +1,57 @@
+
+ RUN  v5.1.1 collab-editor/server
+
+stdout | test/chaos.test.mts > chaos over the real transport
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+
+stdout | test/chaos.test.mts > chaos over the real transport
+Server running in test mode on port 0
+
+stdout | test/chaos.test.mts > chaos over the real transport
+MongoDB Connected: 127.0.0.1
+
+[0mPOST /api/documents [32m201[0m 58.515 ms - 449[0m
+[0mPUT /api/documents/6b030ea1897fcad95d12637e/content [32m200[0m 12.351 ms - 75[0m
+[0mPOST /api/documents/6b030ea1897fcad95d12637e/collaborators [32m200[0m 32.813 ms - 126[0m
+[0mPOST /api/documents/6b030ea1897fcad95d12637e/collaborators [32m200[0m 20.883 ms - 200[0m
+[0mPOST /api/documents [32m201[0m 10.015 ms - 449[0m
+[0mPUT /api/documents/6b030ea2897fcad95d126392/content [32m200[0m 10.073 ms - 75[0m
+[0mPOST /api/documents/6b030ea2897fcad95d126392/collaborators [32m200[0m 19.761 ms - 126[0m
+[0mPOST /api/documents/6b030ea2897fcad95d126392/collaborators [32m200[0m 22.916 ms - 200[0m
+stdout | test/chaos.test.mts > chaos over the real transport > converges and loses nothing under delay, reordering, duplication, loss and cuts (seed 11)
+CHAOS inserts-only seed 11: {"messages":185,"dropped":8,"duplicated":15,"cuts":12}, edits typed: 90
+
+[0mPOST /api/documents [32m201[0m 10.128 ms - 449[0m
+[0mPUT /api/documents/6b030ea5897fcad95d1263c2/content [32m200[0m 10.380 ms - 75[0m
+[0mPOST /api/documents/6b030ea5897fcad95d1263c2/collaborators [32m200[0m 20.576 ms - 126[0m
+[0mPOST /api/documents/6b030ea5897fcad95d1263c2/collaborators [32m200[0m 18.592 ms - 200[0m
+stdout | test/chaos.test.mts > chaos over the real transport > converges and loses nothing under delay, reordering, duplication, loss and cuts (seed 22)
+CHAOS inserts-only seed 22: {"messages":208,"dropped":8,"duplicated":26,"cuts":14}, edits typed: 90
+
+[0mPOST /api/documents [32m201[0m 9.154 ms - 449[0m
+[0mPUT /api/documents/6b030ea8897fcad95d1263ec/content [32m200[0m 9.641 ms - 75[0m
+[0mPOST /api/documents/6b030ea8897fcad95d1263ec/collaborators [32m200[0m 18.614 ms - 126[0m
+[0mPOST /api/documents/6b030ea8897fcad95d1263ec/collaborators [32m200[0m 18.441 ms - 200[0m
+stdout | test/chaos.test.mts > chaos over the real transport > converges and loses nothing under delay, reordering, duplication, loss and cuts (seed 33)
+CHAOS inserts-only seed 33: {"messages":256,"dropped":10,"duplicated":31,"cuts":14}, edits typed: 90
+
+[0mPOST /api/documents [32m201[0m 8.082 ms - 449[0m
+[0mPUT /api/documents/6b030eac897fcad95d126422/content [32m200[0m 8.450 ms - 75[0m
+[0mPOST /api/documents/6b030eac897fcad95d126422/collaborators [32m200[0m 19.283 ms - 126[0m
+[0mPOST /api/documents/6b030eac897fcad95d126422/collaborators [32m200[0m 17.511 ms - 200[0m
+stdout | test/chaos.test.mts > chaos over the real transport > converges with concurrent deletes as well (seed 44)
+CHAOS inserts+deletes seed 44: {"messages":241,"dropped":7,"duplicated":28,"cuts":10}
+
+[0mPOST /api/documents [32m201[0m 8.268 ms - 449[0m
+[0mPUT /api/documents/6b030eaf897fcad95d12643c/content [32m200[0m 9.229 ms - 75[0m
+[0mPOST /api/documents/6b030eaf897fcad95d12643c/collaborators [32m200[0m 17.689 ms - 126[0m
+[0mPOST /api/documents/6b030eaf897fcad95d12643c/collaborators [32m200[0m 17.371 ms - 200[0m
+stdout | test/chaos.test.mts > chaos over the real transport > converges with concurrent deletes as well (seed 55)
+CHAOS inserts+deletes seed 55: {"messages":224,"dropped":6,"duplicated":21,"cuts":11}
+
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  21:17:40
+   Duration  21.55s (tests 91%, import 8%, transform 1%)
+

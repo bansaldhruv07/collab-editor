@@ -5,9 +5,7 @@ function TemplatePicker({ onSelect, onClose }) {
   const [activeCategory, setActiveCategory] = useState("All");
   const categories = ["All", ...new Set(templates.map((t) => t.category))];
   const filtered =
-    activeCategory === "All"
-      ? templates
-      : templates.filter((t) => t.category === activeCategory);
+    activeCategory === "All" ? templates : templates.filter((t) => t.category === activeCategory);
   const selectedTemplate = templates.find((t) => t.id === selectedId);
   const handleOverlayClick = (e) => {
     if (e.target === e.currentTarget) onClose();
@@ -67,9 +65,7 @@ function TemplatePicker({ onSelect, onClose }) {
               >
                 Choose a template
               </h2>
-              <p
-                style={{ fontSize: "14px", color: "var(--text-muted)", marginTop: "4px" }}
-              >
+              <p style={{ fontSize: "14px", color: "var(--text-muted)", marginTop: "4px" }}>
                 Start with a structured outline or begin from scratch
               </p>
             </div>
@@ -123,11 +119,13 @@ function TemplatePicker({ onSelect, onClose }) {
             flex: 1,
           }}
         >
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
-            gap: '10px',
-          }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
+              gap: "10px",
+            }}
+          >
             {filtered.map((template) => (
               <button
                 key={template.id}
@@ -157,9 +155,7 @@ function TemplatePicker({ onSelect, onClose }) {
                 }}
               >
                 {}
-                <div style={{ fontSize: "28px", marginBottom: "10px" }}>
-                  {template.icon}
-                </div>
+                <div style={{ fontSize: "28px", marginBottom: "10px" }}>{template.icon}</div>
                 {}
                 <p
                   style={{
@@ -198,9 +194,7 @@ function TemplatePicker({ onSelect, onClose }) {
           }}
         >
           <div>
-            <p
-              style={{ fontSize: "14px", fontWeight: "600", color: "var(--text-primary)" }}
-            >
+            <p style={{ fontSize: "14px", fontWeight: "600", color: "var(--text-primary)" }}>
               {selectedTemplate?.icon} {selectedTemplate?.name}
             </p>
             <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>

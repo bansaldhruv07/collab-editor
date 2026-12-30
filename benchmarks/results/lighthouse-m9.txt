@@ -1,0 +1,5 @@
+# Lighthouse 12.6.1, Chromium 159 headless (Playwright build), vite preview of the production build on localhost, one run each, default throttling for mobile and the desktop preset. Measured BEFORE adding robots.txt (the SEO 91 was only the missing robots.txt: the SPA fallback served index.html for it). Single runs: scores vary run to run.
+lh-landing-desktop.json {"performance":96,"accessibility":100,"best-practices":100,"seo":91} LCP 0.6 s TBT 10 ms CLS 0
+lh-landing-mobile.json {"performance":69,"accessibility":100,"best-practices":100,"seo":91} LCP 2.5 s TBT 1,120 ms CLS 0
+lh-playground-desktop.json {"performance":100,"accessibility":100,"best-practices":100,"seo":91} LCP 0.7 s TBT 60 ms CLS 0.007
+lh-playground-mobile.json {"performance":71,"accessibility":100,"best-practices":100,"seo":91} LCP 3.3 s TBT 730 ms CLS 0
