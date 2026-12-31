@@ -23,12 +23,15 @@ function Dialog({
   closeLabel = "Close",
   className = "",
   alert = false,
+  bare = false,
 }) {
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef(null);
   const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
   const pressedOutside = useRef(false);
 
   useEffect(() => {
@@ -39,7 +42,7 @@ function Dialog({
     // An element marked data-autofocus wins; otherwise the first thing in the body, not the close button.
     const target =
       panel.querySelector("[data-autofocus]") ||
-      panel.querySelector(`.cv-dialog-body :is(${FOCUSABLE})`) ||
+      panel.querySelector(`:is(.cv-dialog-body, .cv-dialog-bare) :is(${FOCUSABLE})`) ||
       panel.querySelector(`.cv-dialog-foot :is(${FOCUSABLE})`) ||
       panel;
     target.focus();
@@ -84,7 +87,7 @@ function Dialog({
 
   return createPortal(
     <div
-      className="cv-overlay"
+      className={`cv-overlay${bare ? " cv-overlay-top" : ""}`}
       // Close only when the press both started and ended outside, so selecting text by dragging does not close it.
       onMouseDown={(e) => {
         pressedOutside.current = e.target === e.currentTarget;
@@ -98,20 +101,23 @@ function Dialog({
         className={`cv-dialog cv-dialog-${size} ${className}`.trim()}
         role={alert ? "alertdialog" : "dialog"}
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-labelledby={bare ? undefined : titleId}
+        aria-label={bare ? title : undefined}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
       >
-        <header className="cv-dialog-head">
-          <div>
-            <h2 id={titleId}>{title}</h2>
-            {description && <p id={descriptionId}>{description}</p>}
-          </div>
-          <IconButton label={closeLabel} variant="ghost" tipAlign="end" onClick={onClose}>
-            <IconClose width={18} height={18} />
-          </IconButton>
-        </header>
-        {children && <div className="cv-dialog-body">{children}</div>}
+        {!bare && (
+          <header className="cv-dialog-head">
+            <div>
+              <h2 id={titleId}>{title}</h2>
+              {description && <p id={descriptionId}>{description}</p>}
+            </div>
+            <IconButton label={closeLabel} variant="ghost" tipAlign="end" onClick={onClose}>
+              <IconClose width={18} height={18} />
+            </IconButton>
+          </header>
+        )}
+        {children && <div className={bare ? "cv-dialog-bare" : "cv-dialog-body"}>{children}</div>}
         {footer && <footer className="cv-dialog-foot">{footer}</footer>}
       </div>
     </div>,

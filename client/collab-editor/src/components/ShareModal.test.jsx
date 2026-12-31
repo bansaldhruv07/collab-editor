@@ -15,6 +15,7 @@ const service = vi.hoisted(() => ({
 vi.mock("../services/documentService", () => ({ default: service }));
 
 import ShareModal from "./ShareModal";
+import { ConfirmProvider } from "./ui/Confirm";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -28,7 +29,11 @@ describe("ShareModal", () => {
 
   const mount = async (props = {}) => {
     await act(async () => {
-      root.render(<ShareModal documentId="doc1" isOwner={true} onClose={vi.fn()} {...props} />);
+      root.render(
+        <ConfirmProvider>
+          <ShareModal documentId="doc1" isOwner={true} onClose={vi.fn()} {...props} />
+        </ConfirmProvider>,
+      );
     });
     await flush();
   };
@@ -47,9 +52,9 @@ describe("ShareModal", () => {
     });
     await flush();
   };
-  const byLabel = (label) => container.querySelector(`[aria-label="${label}"]`);
+  const byLabel = (label) => document.body.querySelector(`[aria-label="${label}"]`);
   const buttonWithText = (text) =>
-    [...container.querySelectorAll("button")].find((b) => b.textContent.trim() === text);
+    [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === text);
 
   beforeEach(() => {
     container = document.createElement("div");
@@ -87,7 +92,7 @@ describe("ShareModal", () => {
 
   it("lists the owner, editors and viewers with their roles", async () => {
     await mount();
-    const text = container.textContent;
+    const text = document.body.textContent;
     expect(text).toContain("Olive");
     expect(text).toContain("Owner");
     expect(byLabel("Role of Edith").value).toBe("editor");
@@ -96,11 +101,11 @@ describe("ShareModal", () => {
 
   it("invites someone as a viewer", async () => {
     await mount();
-    await change(container.querySelector("#invite-email"), "nina@test.local");
+    await change(document.body.querySelector("#invite-email"), "nina@test.local");
     await change(byLabel("Role for the invited person"), "viewer");
     await click(buttonWithText("Invite"));
     expect(service.addCollaborator).toHaveBeenCalledWith("doc1", "nina@test.local", "viewer");
-    expect(container.textContent).toContain("Nina");
+    expect(document.body.textContent).toContain("Nina");
   });
 
   it("changes someone's role from their row", async () => {
@@ -119,8 +124,8 @@ describe("ShareModal", () => {
     });
     const shown = byLabel("New invite link");
     expect(shown.value).toBe(`${window.location.origin}/join#${TOKEN}`);
-    expect(container.textContent).toContain("only time the link is shown");
-    const listed = container.querySelector("ul").textContent;
+    expect(document.body.textContent).toContain("only time the link is shown");
+    const listed = document.body.querySelector("ul.cv-rows").textContent;
     expect(listed).toContain("Can view");
     expect(listed).not.toContain(TOKEN);
   });
@@ -138,16 +143,16 @@ describe("ShareModal", () => {
     });
     service.revokeShareLink.mockResolvedValue({ message: "Link revoked" });
     await mount();
-    expect(container.textContent).toContain("2 uses");
+    expect(document.body.textContent).toContain("2 uses");
     await click(byLabel("Revoke the can edit link"));
     expect(service.revokeShareLink).toHaveBeenCalledWith("doc1", "l9");
-    expect(container.querySelector("ul")).toBeNull();
+    expect(document.body.querySelector("ul.cv-rows")).toBeNull();
   });
 
   it("shows people but no controls to anyone who is not the owner", async () => {
     await mount({ isOwner: false });
-    expect(container.textContent).toContain("Edith");
-    expect(container.querySelector("#invite-email")).toBeNull();
+    expect(document.body.textContent).toContain("Edith");
+    expect(document.body.querySelector("#invite-email")).toBeNull();
     expect(byLabel("Role of Edith")).toBeNull();
     expect(buttonWithText("Create link")).toBeUndefined();
     expect(service.getShareLinks).not.toHaveBeenCalled();
@@ -170,13 +175,29 @@ describe("ShareModal", () => {
     expect(service.getAuditLog).not.toHaveBeenCalled();
     await click(buttonWithText("Show access history"));
     expect(service.getAuditLog).toHaveBeenCalledWith("doc1", { limit: 30 });
-    expect(container.querySelector("section[aria-label='Access history']").textContent).toContain(
-      "Olive added Vera as a viewer",
-    );
+    expect(
+      document.body.querySelector("section[aria-label='Access history']").textContent,
+    ).toContain("Olive added Vera as a viewer");
   });
 
   it("does not offer the history to anyone who is not the owner", async () => {
     await mount({ isOwner: false });
     expect(buttonWithText("Show access history")).toBeUndefined();
+  });
+
+  it("removes someone only after the owner confirms", async () => {
+    service.removeCollaborator.mockResolvedValue({ message: "Removed" });
+    await mount();
+    const inPrompt = (text) =>
+      [...document.querySelectorAll('[role="alertdialog"] button')].find(
+        (b) => b.textContent === text,
+      );
+    await click(byLabel("Remove Vera"));
+    await click(inPrompt("Cancel"));
+    expect(service.removeCollaborator).not.toHaveBeenCalled();
+    await click(byLabel("Remove Vera"));
+    await click(inPrompt("Remove access"));
+    expect(service.removeCollaborator).toHaveBeenCalledWith("doc1", "v");
+    expect(byLabel("Role of Vera")).toBeNull();
   });
 });

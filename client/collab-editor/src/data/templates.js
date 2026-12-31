@@ -3,7 +3,7 @@ const templates = [
     id: "blank",
     name: "Blank document",
     description: "Start with a clean slate",
-    icon: "📄",
+    icon: "blank",
     category: "General",
     content: JSON.stringify({
       ops: [{ insert: "\n" }],
@@ -14,7 +14,7 @@ const templates = [
     id: "meeting-notes",
     name: "Meeting notes",
     description: "Agenda, attendees, and action items",
-    icon: "📋",
+    icon: "clipboard",
     category: "Work",
     content: JSON.stringify({
       ops: [
@@ -55,7 +55,7 @@ const templates = [
     id: "project-proposal",
     name: "Project proposal",
     description: "Overview, goals, timeline, and resources",
-    icon: "🚀",
+    icon: "rocket",
     category: "Work",
     content: JSON.stringify({
       ops: [
@@ -97,7 +97,7 @@ const templates = [
     id: "weekly-report",
     name: "Weekly report",
     description: "What was done, what is planned, and blockers",
-    icon: "📊",
+    icon: "chart",
     category: "Work",
     content: JSON.stringify({
       ops: [
@@ -134,7 +134,7 @@ const templates = [
     id: "tech-spec",
     name: "Technical specification",
     description: "Architecture, APIs, and implementation details",
-    icon: "⚙️",
+    icon: "code",
     category: "Engineering",
     content: JSON.stringify({
       ops: [
@@ -179,7 +179,7 @@ const templates = [
     id: "brainstorm",
     name: "Brainstorm",
     description: "Capture ideas freely with structure to organize later",
-    icon: "💡",
+    icon: "bulb",
     category: "General",
     content: JSON.stringify({
       ops: [
