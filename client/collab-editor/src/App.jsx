@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { SocketProvider } from "./context/SocketContext";
-import { ToastProvider } from "./components/Toast";
+import { ToastProvider } from "./components/ui/Toast";
 import ProtectedRoute from "./components/ProtectedRoute";
 import JoinPage from "./pages/JoinPage";
 import Layout from "./components/Layout";

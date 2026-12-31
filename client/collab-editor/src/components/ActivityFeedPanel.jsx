@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import documentService from "../services/documentService";
-import Spinner from "./Spinner";
+import Spinner from "./ui/Spinner";
 const ACTIVITY_LABELS = {
   document_created: "created this document",
   document_edited: "edited the document",

@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import documentService from "../services/documentService";
-import { useToast } from "../components/Toast";
-import Button from "../components/Button";
-import Spinner from "../components/Spinner";
+import { useToast } from "../components/ui/Toast";
+import Button from "../components/ui/Button";
+import Spinner from "../components/ui/Spinner";
 
 function TrashPage() {
   const [documents, setDocuments] = useState([]);

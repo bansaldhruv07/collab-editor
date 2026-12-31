@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import userService from "../services/userService";
-import { useToast } from "../components/Toast";
-import Button from "../components/Button";
-import Input from "../components/Input";
+import { useToast } from "../components/ui/Toast";
+import Button from "../components/ui/Button";
+import Input from "../components/ui/Input";
 function SettingsPage() {
   const { logout } = useAuth();
   const { theme, setTheme } = useTheme();

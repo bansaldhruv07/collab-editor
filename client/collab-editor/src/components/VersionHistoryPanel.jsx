@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import documentService from "../services/documentService";
-import { useToast } from "./Toast";
-import Spinner from "./Spinner";
+import { useToast } from "./ui/Toast";
+import Spinner from "./ui/Spinner";
 import { sanitizeHtml } from "../utils/sanitizeHtml";
 import { diffSegments, summarize, versionText } from "../utils/versionDiff";
 

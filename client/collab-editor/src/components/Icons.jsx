@@ -107,3 +107,103 @@ export const IconPencil = make(<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.
 export const IconOpen = make(
   <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
 );
+
+export const IconClose = make(<path d="M6 6l12 12M18 6L6 18" />);
+export const IconCheck = make(<path d="M5 12.5l4.5 4.5L19 7.5" />);
+export const IconArrowLeft = make(<path d="M19 12H5M11 6l-6 6 6 6" />);
+export const IconChevronDown = make(<path d="M6 9l6 6 6-6" />);
+export const IconSidebar = make(
+  <>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M9 4v16" />
+  </>,
+);
+export const IconShare = make(
+  <path d="M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M16 7l-4-4-4 4M12 3v12" />,
+);
+export const IconHistory = make(
+  <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4M3.5 3.5v4.9h4.9M12 7.5V12l3 2" />,
+);
+export const IconActivity = make(<path d="M3 12h4l3-8 4 16 3-8h4" />);
+export const IconInfo = make(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8h.01" />
+  </>,
+);
+export const IconDownload = make(<path d="M12 4v11M7 11l5 5 5-5M5 20h14" />);
+export const IconRefresh = make(
+  <path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.3L20 15.5M20 20v-4.5h-4.5" />,
+);
+export const IconAlert = make(<path d="M12 4L2.8 19.5h18.4zM12 10v4M12 17h.01" />);
+export const IconClock = make(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3.5 2" />
+  </>,
+);
+export const IconBell = make(
+  <path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9M10 20a2.2 2.2 0 0 0 4 0" />,
+);
+export const IconReply = make(<path d="M9 8L4 13l5 5M4 13h10a6 6 0 0 0 6-6V6" />);
+export const IconComment = make(
+  <path d="M20 15a2 2 0 0 1-2 2H9l-5 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z" />,
+);
+export const IconMail = make(
+  <>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3.5 6.5L12 13l8.5-6.5" />
+  </>,
+);
+export const IconUserPlus = make(
+  <>
+    <circle cx="10" cy="8" r="4" />
+    <path d="M3 21a7 7 0 0 1 14 0M19 8v6M16 11h6" />
+  </>,
+);
+export const IconUserMinus = make(
+  <>
+    <circle cx="10" cy="8" r="4" />
+    <path d="M3 21a7 7 0 0 1 14 0M16 11h6" />
+  </>,
+);
+export const IconEye = make(
+  <>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </>,
+);
+export const IconWifiOff = make(
+  <path d="M3 3l18 18M8.5 16a5 5 0 0 1 6.3-.6M5 12.5a10 10 0 0 1 4-2.3M2 9a15 15 0 0 1 4-2.6M13 10a10 10 0 0 1 6 2.5M11 6a15 15 0 0 1 11 3M12 20h.01" />,
+);
+export const IconHome = make(<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" />);
+export const IconMonitor = make(
+  <>
+    <rect x="3" y="4" width="18" height="12" rx="2" />
+    <path d="M8 20h8M12 16v4" />
+  </>,
+);
+export const IconClipboard = make(
+  <>
+    <rect x="6" y="5" width="12" height="16" rx="2" />
+    <path d="M9 5a1 1 0 0 1 1-1.5h4A1 1 0 0 1 15 5M9 11h6M9 15h6" />
+  </>,
+);
+export const IconRocket = make(
+  <path d="M12 15l-3-3c1-4 4-8 11-9-1 7-5 10-9 11zM9 12H5l2-4h5M12 15v4l4-2v-5M6 15c-2 1-2.500 4-2.500 5.500C5 20.500 8 20 9 18" />,
+);
+export const IconChart = make(<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6" />);
+export const IconCode = make(<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.500 5l-3 14" />);
+export const IconBulb = make(
+  <path d="M9 17h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.6.500.5 1.400.5 2.100h6c0-.7-.1-1.600.5-2.100A6 6 0 0 0 12 3z" />,
+);
+export const IconGlobe = make(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
+  </>,
+);
+export const IconBraces = make(
+  <path d="M8 4c-3 0-1 6.500-4 8 3 1.500 1 8 4 8M16 4c3 0 1 6.500 4 8-3 1.500-1 8-4 8" />,
+);
+export const IconTextLines = make(<path d="M5 6h14M5 10h14M5 14h14M5 18h8" />);

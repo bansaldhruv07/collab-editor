@@ -40,7 +40,7 @@ export default defineConfig([
         "error",
         {
           allowConstantExport: true,
-          allowExportNames: ["useAuth", "useSocket", "useTheme", "useToast"],
+          allowExportNames: ["useAuth", "useConfirm", "useSocket", "useTheme", "useToast"],
         },
       ],
       // React-Compiler advisory rules: the compiler is not enabled here (see ADR 0002), so they stay visible as warnings.

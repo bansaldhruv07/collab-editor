@@ -10,7 +10,7 @@ const service = vi.hoisted(() => ({
   restoreVersion: vi.fn(),
 }));
 vi.mock("../services/documentService", () => ({ default: service }));
-vi.mock("./Toast", () => ({ useToast: () => ({ addToast: vi.fn() }) }));
+vi.mock("./ui/Toast", () => ({ useToast: () => ({ addToast: vi.fn() }) }));
 
 import VersionHistoryPanel from "./VersionHistoryPanel";
 

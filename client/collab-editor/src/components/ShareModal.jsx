@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import documentService from "../services/documentService";
 import { joinUrl, describeExpiry } from "../utils/shareLink";
 import { describeAudit } from "../utils/auditText";
-import Button from "./Button";
-import Spinner from "./Spinner";
+import Button from "./ui/Button";
+import Spinner from "./ui/Spinner";
 
 const ROLE_LABEL = { editor: "Can edit", viewer: "Can view" };
 const EXPIRY_CHOICES = [

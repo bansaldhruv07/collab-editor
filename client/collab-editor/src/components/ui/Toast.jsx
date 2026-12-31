@@ -1,8 +1,8 @@
 import { useState, createContext, useContext, useCallback, useRef } from "react";
-import "../styles/app.css";
+import { IconAlert, IconCheck, IconInfo } from "../Icons";
 
 const ToastContext = createContext();
-const ICON = { success: "✓", error: "✕", info: "i" };
+const ICONS = { success: IconCheck, error: IconAlert, info: IconInfo };
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
@@ -25,22 +25,23 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={{ addToast }}>
       {children}
       <div className="cv-toasts" role="status" aria-live="polite">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`cv-toast cv-toast-${toast.type}`}
-            style={{ "--toast-ms": `${String(toast.duration)}ms` }}
-            onClick={() => removeToast(toast.id)}
-          >
-            <span className="cv-toast-icon" aria-hidden="true">
-              {ICON[toast.type] ?? "i"}
-            </span>
-            <span style={{ fontSize: 14, flex: 1, color: "var(--text-primary)", fontWeight: 500 }}>
-              {toast.message}
-            </span>
-            <span className="cv-toast-bar" aria-hidden="true" />
-          </div>
-        ))}
+        {toasts.map((toast) => {
+          const Icon = ICONS[toast.type] ?? IconInfo;
+          return (
+            <div
+              key={toast.id}
+              className={`cv-toast cv-toast-${toast.type}`}
+              style={{ "--toast-ms": `${String(toast.duration)}ms` }}
+              onClick={() => removeToast(toast.id)}
+            >
+              <span className="cv-toast-icon" aria-hidden="true">
+                <Icon width={14} height={14} />
+              </span>
+              <span className="cv-toast-text">{toast.message}</span>
+              <span className="cv-toast-bar" aria-hidden="true" />
+            </div>
+          );
+        })}
       </div>
     </ToastContext.Provider>
   );
