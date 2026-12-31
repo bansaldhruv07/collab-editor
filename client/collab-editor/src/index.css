@@ -4,11 +4,47 @@
   variables, so a palette change happens here and nowhere else.
 */
 :root {
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  /* Two bundled faces (served from our own origin, see main.jsx): Instrument Sans for the interface, Literata for
+     headings and for the document itself. The fallbacks only show while the files load. */
+  --font-display: "Literata Variable", "Iowan Old Style", Palatino, Georgia, serif;
   --font-ui:
-    -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, "Helvetica Neue",
-    sans-serif;
+    "Instrument Sans Variable", "Segoe UI Variable", "Segoe UI", -apple-system, Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Type scale (rem, so a larger browser font size is respected) */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+
+  /* Spacing, in steps of 4px */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --control-height: 36px;
+  --control-height-sm: 30px;
+
+  /* Stacking order, lowest first */
+  --z-panel: 40;
+  --z-header: 50;
+  --z-drawer: 60;
+  --z-menu: 70;
+  --z-dialog: 100;
+  --z-toast: 1000;
+
+  /* Text on a solid accent or danger fill, and the veil behind dialogs */
+  --on-accent: #ffffff;
+  --danger-solid: #b5271e;
+  --scrim: rgba(31, 22, 10, 0.5);
 
   --bg-primary: #fbf8f3;
   --bg-secondary: #f3ede2;
@@ -32,7 +68,7 @@
   --text-primary: #1f1a14;
   --text-secondary: #4a4136;
   --text-muted: #6b6052;
-  --text-faint: #8d8171;
+  --text-faint: #776c5c;
 
   --accent-primary: #c4381a;
   --accent-hover: #a82e13;
@@ -62,6 +98,7 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
+  --radius-pill: 999px;
 
   --shadow-sm: 0 1px 2px rgba(70, 48, 20, 0.07);
   --shadow-md: 0 6px 14px -4px rgba(70, 48, 20, 0.14), 0 2px 4px rgba(70, 48, 20, 0.05);
@@ -98,10 +135,10 @@
   --text-primary: #f6efe3;
   --text-secondary: #d6cbb9;
   --text-muted: #a99e8c;
-  --text-faint: #7f7566;
+  --text-faint: #968b79;
 
-  --accent-primary: #d9441f;
-  --accent-hover: #ee5a34;
+  --accent-primary: #c63b18;
+  --accent-hover: #b23414;
   --accent-subtle: rgba(255, 122, 89, 0.14);
   --accent-border: rgba(255, 122, 89, 0.34);
   --accent-text: #ff9d82;
@@ -122,6 +159,9 @@
   --danger-text: #ff8a80;
   --danger-border: rgba(240, 90, 80, 0.28);
   --danger-primary: #e5483c;
+
+  --danger-solid: #c23428;
+  --scrim: rgba(0, 0, 0, 0.65);
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
   --shadow-md: 0 6px 14px -4px rgba(0, 0, 0, 0.55);

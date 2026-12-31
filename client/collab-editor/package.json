@@ -14,15 +14,17 @@
     "pretest": "npm run build -w @converge/sync-engine"
   },
   "dependencies": {
+    "@converge/sync-engine": "*",
+    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@fontsource-variable/literata": "^6.0.3",
     "axios": "^1.14.0",
+    "dompurify": "^3.2.7",
     "quill": "^2.0.3",
     "quill-delta": "^5.1.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-router-dom": "^7.13.2",
-    "socket.io-client": "^4.8.3",
-    "dompurify": "^3.2.7",
-    "@converge/sync-engine": "*"
+    "socket.io-client": "^4.8.3"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
@@ -33,9 +35,9 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0",
+    "jsdom": "^27.0.0",
     "rollup-plugin-visualizer": "^7.0.1",
     "vite": "^8.0.1",
-    "vitest": "^5.1.1",
-    "jsdom": "^27.0.0"
+    "vitest": "^5.1.1"
   }
 }
