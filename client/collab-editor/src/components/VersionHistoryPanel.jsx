@@ -1,19 +1,14 @@
 import { useState, useEffect } from "react";
 import documentService from "../services/documentService";
-import { useToast } from "./ui/Toast";
+import Button from "./ui/Button";
+import { useConfirm } from "./ui/Confirm";
+import { ListSkeleton } from "./ui/Skeleton";
 import Spinner from "./ui/Spinner";
+import { EmptyState } from "./ui/States";
+import { useToast } from "./ui/Toast";
+import { IconChevronDown, IconHistory } from "./Icons";
 import { sanitizeHtml } from "../utils/sanitizeHtml";
 import { diffSegments, summarize, versionText } from "../utils/versionDiff";
-
-const DIFF_STYLE = {
-  insert: { background: "var(--success-bg)", color: "var(--success-text)" },
-  delete: {
-    background: "var(--danger-bg)",
-    color: "var(--danger-text)",
-    textDecoration: "line-through",
-  },
-  equal: { color: "var(--text-primary)" },
-};
 
 /** The rendered preview of a version, or its plain text when none was stored. */
 function previewProps({ htmlContent, content }) {
@@ -28,31 +23,17 @@ function VersionDiff({ versionContent, currentContent }) {
   const segments = diffSegments(versionContent, currentContent);
   const { added, removed } = summarize(segments);
   if (added === 0 && removed === 0) {
-    return <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>Same text as now.</p>;
+    return <p className="cv-note">Same text as now.</p>;
   }
   return (
     <div>
-      <p style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "6px" }}>
-        Since this version: <strong style={{ color: "var(--success-text)" }}>+{added}</strong>{" "}
-        <strong style={{ color: "var(--danger-text)" }}>-{removed}</strong> characters
+      <p className="cv-note">
+        Since this version: <strong className="cv-added">+{added}</strong>{" "}
+        <strong className="cv-removed">-{removed}</strong> characters
       </p>
-      <div
-        data-testid="version-diff"
-        style={{
-          fontSize: "12px",
-          lineHeight: 1.6,
-          whiteSpace: "pre-wrap",
-          wordBreak: "break-word",
-          maxHeight: "180px",
-          overflowY: "auto",
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border-color)",
-          borderRadius: "6px",
-          padding: "8px",
-        }}
-      >
+      <div className="cv-diff" data-testid="version-diff">
         {segments.map((segment, i) => (
-          <span key={i} style={DIFF_STYLE[segment.type]}>
+          <span key={i} className={`cv-diff-${segment.type}`}>
             {segment.text}
           </span>
         ))}
@@ -60,14 +41,12 @@ function VersionDiff({ versionContent, currentContent }) {
     </div>
   );
 }
-
 function VersionHistoryPanel({
   documentId,
   isOwner,
   canEdit = true,
   onRestore,
   onClose,
-  showVersionHistory,
   getCurrentContent,
 }) {
   const [newName, setNewName] = useState("");
@@ -80,13 +59,11 @@ function VersionHistoryPanel({
   const [previewLoading, setPreviewLoading] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const { addToast } = useToast();
-  const isMobile = window.innerWidth < 640;
+  const confirm = useConfirm();
 
   useEffect(() => {
-    if (showVersionHistory) {
-      fetchVersions();
-    }
-  }, [showVersionHistory]);
+    fetchVersions();
+  }, [documentId]);
 
   const fetchVersions = async () => {
     try {
@@ -143,18 +120,18 @@ function VersionHistoryPanel({
     }
   };
   const handleRestore = async (versionId) => {
-    if (
-      !window.confirm(
-        "Restore this version? Your current content will be saved as a new version first.",
-      )
-    )
-      return;
+    const sure = await confirm({
+      title: "Restore this version?",
+      message: "The text as it is now is saved as a new version first, so nothing is lost.",
+      confirmLabel: "Restore",
+    });
+    if (!sure) return;
     try {
       setRestoring(true);
       const data = await documentService.restoreVersion(documentId, versionId);
       addToast("Version restored successfully", "success");
       onRestore(data.content);
-      onClose();
+      onClose?.();
     } catch (err) {
       addToast(err.response?.data?.message || "Failed to restore version", "error");
     } finally {
@@ -185,369 +162,119 @@ function VersionHistoryPanel({
     });
   };
   return (
-    <div
-      style={{
-        position: "fixed",
-        right: isMobile ? 0 : 0,
-        bottom: isMobile ? 0 : 0,
-        top: isMobile ? "auto" : "var(--nav-height, 56px)",
-        left: isMobile ? 0 : "auto",
-        width: isMobile ? "100%" : "320px",
-        height: isMobile ? "65vh" : "auto",
-        background: "var(--bg-surface)",
-        borderLeft: isMobile ? "none" : "1px solid var(--border-color)",
-        borderTop: isMobile ? "1px solid var(--border-color)" : "none",
-        borderRadius: isMobile ? "16px 16px 0 0" : "0",
-        display: "flex",
-        flexDirection: "column",
-        zIndex: 40,
-        boxShadow: "var(--shadow-xl)",
-      }}
-    >
-      <div
-        style={{
-          padding: "20px",
-          borderBottom: "1px solid var(--border-color)",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexShrink: 0,
-        }}
-      >
-        <div>
-          <h3
-            style={{
-              fontSize: "15px",
-              fontWeight: "650",
-              color: "var(--text-primary)",
-              letterSpacing: "-0.01em",
-            }}
-          >
-            Version history
-          </h3>
-          <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
-            {versions.length} saved version{versions.length !== 1 ? "s" : ""}
-          </p>
-        </div>
-        <button
-          onClick={onClose}
-          aria-label="Close version history"
-          style={{
-            background: "none",
-            border: "none",
-            fontSize: "18px",
-            cursor: "pointer",
-            color: "var(--text-muted)",
-            padding: "2px 6px",
-          }}
-        >
-          ✕
-        </button>
-      </div>
+    <div className="cv-panel-section">
+      <p className="cv-note">
+        {versions.length} saved version{versions.length !== 1 ? "s" : ""}
+      </p>
       {canEdit && (
-        <form
-          onSubmit={handleNameVersion}
-          style={{
-            display: "flex",
-            gap: "6px",
-            padding: "10px 12px",
-            borderBottom: "1px solid var(--border-color)",
-          }}
-        >
+        <form onSubmit={handleNameVersion} className="cv-inline-form">
           <input
+            className="cv-input"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             maxLength={100}
             placeholder="Name the current text"
             aria-label="Name for a new version"
-            style={{
-              flex: 1,
-              minWidth: 0,
-              padding: "6px 8px",
-              fontSize: "13px",
-              border: "1px solid var(--border-color)",
-              borderRadius: "6px",
-              background: "var(--bg-surface)",
-              color: "var(--text-primary)",
-            }}
           />
-          <button
-            type="submit"
-            disabled={naming || newName.trim() === ""}
-            style={{
-              padding: "6px 10px",
-              fontSize: "12px",
-              fontWeight: 500,
-              border: "none",
-              borderRadius: "6px",
-              background: "var(--accent-primary)",
-              color: "#fff",
-              cursor: naming || newName.trim() === "" ? "not-allowed" : "pointer",
-              opacity: naming || newName.trim() === "" ? 0.6 : 1,
-            }}
-          >
+          <Button type="submit" size="sm" loading={naming} disabled={newName.trim() === ""}>
             Save
-          </button>
+          </Button>
         </form>
       )}
-      <div style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
-        {loading && <Spinner size={28} />}
-        {!loading && versions.length === 0 && (
-          <div
-            style={{
-              textAlign: "center",
-              padding: "40px 20px",
-              color: "var(--text-muted)",
-            }}
-          >
-            <div style={{ fontSize: "32px", marginBottom: "8px" }}>📋</div>
-            <p style={{ fontSize: "14px" }}>No versions yet</p>
-            <p style={{ fontSize: "12px", marginTop: "4px" }}>
-              One is saved automatically every few minutes while you type. Name the current text
-              above to keep it.
-            </p>
-          </div>
-        )}
-        {versions.map((version, index) => (
-          <div
-            key={version._id}
-            style={{
-              border:
-                previewVersion?._id === version._id
-                  ? "1.5px solid var(--accent-primary)"
-                  : "1px solid var(--border-color)",
-              borderRadius: "10px",
-              marginBottom: "8px",
-              overflow: "hidden",
-              transition: "border-color 0.15s",
-            }}
-          >
-            <div
-              onClick={() => handlePreview(version)}
-              style={{
-                padding: "12px 14px",
-                cursor: "pointer",
-                background:
-                  previewVersion?._id === version._id
-                    ? "var(--accent-subtle)"
-                    : "var(--bg-surface)",
-                transition: "background 0.15s",
-              }}
-              onMouseEnter={(e) => {
-                if (previewVersion?._id !== version._id) {
-                  e.currentTarget.style.background = "var(--bg-hover)";
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (previewVersion?._id !== version._id) {
-                  e.currentTarget.style.background = "var(--bg-surface)";
-                }
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "flex-start",
-                }}
+      {loading && versions.length === 0 && <ListSkeleton label="Loading versions" />}
+      {!loading && versions.length === 0 && (
+        <EmptyState compact icon={<IconHistory />} title="No versions yet">
+          One is saved automatically every few minutes while you type.
+          {canEdit && " Name the current text above to keep it."}
+        </EmptyState>
+      )}
+      <ul className="cv-versions">
+        {versions.map((version, index) => {
+          const open = previewVersion?._id === version._id;
+          return (
+            <li key={version._id} className={`cv-version${open ? " cv-open" : ""}`}>
+              <button
+                type="button"
+                className="cv-version-head"
+                aria-expanded={open}
+                onClick={() => handlePreview(version)}
               >
-                <div style={{ flex: 1 }}>
-                  <p
-                    style={{
-                      fontSize: "13px",
-                      fontWeight: "600",
-                      color: "var(--text-primary)",
-                      marginBottom: "3px",
-                    }}
-                  >
+                <span>
+                  <span className="cv-version-title">
                     {version.label || `Version ${versions.length - index}`}
-                    {index === 0 && (
-                      <span
-                        style={{
-                          marginLeft: "6px",
-                          fontSize: "10px",
-                          padding: "1px 6px",
-                          background: "var(--accent-subtle)",
-                          color: "var(--accent-primary)",
-                          borderRadius: "10px",
-                          fontWeight: "600",
-                        }}
-                      >
-                        Latest
-                      </span>
-                    )}
-                  </p>
-                  <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+                    {index === 0 && <span className="cv-chip cv-chip-accent">Latest</span>}
+                  </span>
+                  <span className="cv-note">
                     {version.savedBy?.name || "Unknown"} · {timeAgo(version.savedAt)}
-                  </p>
-                </div>
-                <span
-                  style={{
-                    fontSize: "12px",
-                    color: "var(--text-faint)",
-                    transform:
-                      previewVersion?._id === version._id ? "rotate(180deg)" : "rotate(0deg)",
-                    transition: "transform 0.2s",
-                    flexShrink: 0,
-                    marginTop: "2px",
-                  }}
-                >
-                  ▼
+                  </span>
                 </span>
-              </div>
-            </div>
-            {previewVersion?._id === version._id && (
-              <div
-                style={{
-                  borderTop: "1px solid var(--border-color)",
-                  padding: "12px 14px",
-                  background: "var(--bg-secondary)",
-                }}
-              >
-                {previewLoading ? (
-                  <Spinner size={20} />
-                ) : (
-                  <>
-                    <p
-                      style={{
-                        fontSize: "11px",
-                        fontWeight: "600",
-                        color: "var(--text-muted)",
-                        marginBottom: "6px",
-                        textTransform: "uppercase",
-                        letterSpacing: "0.05em",
-                      }}
-                    >
-                      Preview
-                    </p>
-                    <div
-                      style={{
-                        fontSize: "12px",
-                        color: "var(--text-primary)",
-                        background: "var(--bg-surface)",
-                        border: "1px solid var(--border-color)",
-                        borderRadius: "6px",
-                        padding: "8px",
-                        maxHeight: "100px",
-                        overflow: "hidden",
-                        lineHeight: "1.5",
-                        marginBottom: "10px",
-                        position: "relative",
-                      }}
-                      {...previewProps(previewVersion)}
-                    />
-                    <button
-                      onClick={() => setShowDiff((shown) => !shown)}
-                      style={{
-                        width: "100%",
-                        padding: "6px",
-                        marginBottom: "8px",
-                        background: "var(--bg-surface)",
-                        border: "1px solid var(--border-color)",
-                        borderRadius: "6px",
-                        fontSize: "12px",
-                        color: "var(--text-secondary)",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {showDiff ? "Hide changes" : "Show changes since this version"}
-                    </button>
-                    {showDiff && (
-                      <div style={{ marginBottom: "10px" }}>
+                <IconChevronDown width={16} height={16} />
+              </button>
+              {open && (
+                <div className="cv-version-body">
+                  {previewLoading ? (
+                    <Spinner label="Loading the version" />
+                  ) : (
+                    <>
+                      <p className="cv-label">Preview</p>
+                      <div className="cv-preview" {...previewProps(previewVersion)} />
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        fullWidth
+                        onClick={() => setShowDiff((shown) => !shown)}
+                      >
+                        {showDiff ? "Hide changes" : "Show changes since this version"}
+                      </Button>
+                      {showDiff && (
                         <VersionDiff
                           versionContent={previewVersion.content}
                           currentContent={getCurrentContent ? getCurrentContent() : ""}
                         />
-                      </div>
-                    )}
-                    {!canEdit ? null : renameText === null ? (
-                      <button
-                        onClick={() => setRenameText(version.label || "")}
-                        style={{
-                          background: "none",
-                          border: "none",
-                          padding: 0,
-                          marginBottom: "10px",
-                          fontSize: "11px",
-                          color: "var(--accent-primary)",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {version.label ? "Rename" : "Give this version a name"}
-                      </button>
-                    ) : (
-                      <div style={{ display: "flex", gap: "6px", marginBottom: "10px" }}>
-                        <input
-                          value={renameText}
-                          onChange={(e) => setRenameText(e.target.value)}
-                          maxLength={100}
-                          aria-label="Version name"
-                          style={{
-                            flex: 1,
-                            minWidth: 0,
-                            padding: "4px 6px",
-                            fontSize: "12px",
-                            border: "1px solid var(--border-color)",
-                            borderRadius: "6px",
-                            background: "var(--bg-surface)",
-                            color: "var(--text-primary)",
-                          }}
-                        />
+                      )}
+                      {!canEdit ? null : renameText === null ? (
                         <button
-                          onClick={() => handleRename(version._id)}
-                          style={{ fontSize: "12px" }}
+                          type="button"
+                          className="cv-link"
+                          onClick={() => setRenameText(version.label || "")}
                         >
-                          Save
+                          {version.label ? "Rename" : "Give this version a name"}
                         </button>
-                      </div>
-                    )}
-                    <p
-                      style={{
-                        fontSize: "11px",
-                        color: "var(--text-muted)",
-                        marginBottom: "10px",
-                      }}
-                    >
-                      Saved {formatFullDate(version.savedAt)}
-                    </p>
-                    {isOwner && (
-                      <button
-                        onClick={() => handleRestore(version._id)}
-                        disabled={restoring}
-                        style={{
-                          width: "100%",
-                          padding: "8px",
-                          background: "var(--accent-primary)",
-                          color: "#fff",
-                          border: "none",
-                          borderRadius: "6px",
-                          fontSize: "13px",
-                          fontWeight: "500",
-                          cursor: restoring ? "not-allowed" : "pointer",
-                          opacity: restoring ? 0.7 : 1,
-                        }}
-                      >
-                        {restoring ? "Restoring..." : "Restore this version"}
-                      </button>
-                    )}
-                    {!isOwner && (
-                      <p
-                        style={{
-                          fontSize: "12px",
-                          color: "var(--text-muted)",
-                          textAlign: "center",
-                        }}
-                      >
-                        Only the owner can restore versions
-                      </p>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+                      ) : (
+                        <div className="cv-inline-form">
+                          <input
+                            className="cv-input"
+                            value={renameText}
+                            onChange={(e) => setRenameText(e.target.value)}
+                            maxLength={100}
+                            aria-label="Version name"
+                          />
+                          <Button size="sm" onClick={() => handleRename(version._id)}>
+                            Save
+                          </Button>
+                        </div>
+                      )}
+                      <p className="cv-note">Saved {formatFullDate(version.savedAt)}</p>
+                      {isOwner ? (
+                        <Button
+                          size="sm"
+                          fullWidth
+                          loading={restoring}
+                          onClick={() => handleRestore(version._id)}
+                        >
+                          Restore this version
+                        </Button>
+                      ) : (
+                        <p className="cv-note">Only the owner can restore versions</p>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

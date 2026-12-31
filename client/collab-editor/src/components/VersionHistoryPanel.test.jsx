@@ -12,6 +12,7 @@ const service = vi.hoisted(() => ({
 vi.mock("../services/documentService", () => ({ default: service }));
 vi.mock("./ui/Toast", () => ({ useToast: () => ({ addToast: vi.fn() }) }));
 
+import { ConfirmProvider } from "./ui/Confirm";
 import VersionHistoryPanel from "./VersionHistoryPanel";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -26,15 +27,16 @@ describe("VersionHistoryPanel", () => {
   const mount = async (props = {}) => {
     await act(async () => {
       root.render(
-        <VersionHistoryPanel
-          documentId="doc1"
-          isOwner={true}
-          onRestore={vi.fn()}
-          onClose={vi.fn()}
-          showVersionHistory={true}
-          getCurrentContent={() => stored("Hello brave world\n")}
-          {...props}
-        />,
+        <ConfirmProvider>
+          <VersionHistoryPanel
+            documentId="doc1"
+            isOwner={true}
+            onRestore={vi.fn()}
+            onClose={vi.fn()}
+            getCurrentContent={() => stored("Hello brave world\n")}
+            {...props}
+          />
+        </ConfirmProvider>,
       );
     });
     await flush();
@@ -48,9 +50,11 @@ describe("VersionHistoryPanel", () => {
   const buttonWithText = (text) =>
     [...container.querySelectorAll("button")].find((b) => b.textContent.includes(text));
 
-  // Clicking the title bubbles up to the row, which opens the version.
+  // Clicking the title bubbles up to the row's button, which opens the version.
   const rowTitled = (title) =>
-    [...container.querySelectorAll("p")].find((p) => p.textContent.includes(title));
+    [...container.querySelectorAll(".cv-version-title")].find((el) =>
+      el.textContent.includes(title),
+    );
 
   beforeEach(() => {
     container = document.createElement("div");
@@ -124,5 +128,23 @@ describe("VersionHistoryPanel", () => {
     await click(rowTitled("Sent to Sam"));
     expect(buttonWithText("Rename")).toBeUndefined();
     expect(buttonWithText("Show changes since this version")).toBeDefined();
+  });
+
+  it("restores only after the person confirms", async () => {
+    service.restoreVersion.mockResolvedValue({ content: stored("Hello world\n") });
+    const onRestore = vi.fn();
+    await mount({ onRestore });
+    await click(rowTitled("Sent to Sam"));
+    const inDialog = (text) =>
+      [...document.querySelectorAll('[role="alertdialog"] button')].find(
+        (b) => b.textContent === text,
+      );
+    await click(buttonWithText("Restore this version"));
+    await click(inDialog("Cancel"));
+    expect(service.restoreVersion).not.toHaveBeenCalled();
+    await click(buttonWithText("Restore this version"));
+    await click(inDialog("Restore"));
+    expect(service.restoreVersion).toHaveBeenCalledWith("doc1", "v2");
+    expect(onRestore).toHaveBeenCalled();
   });
 });
