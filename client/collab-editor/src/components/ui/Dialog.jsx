@@ -38,7 +38,8 @@ function Dialog({
     const panel = panelRef.current;
     const opener = document.activeElement;
     stack.push(panel);
-    document.body.classList.add("cv-scroll-lock");
+    // On <html>, not <body>: locking <body> turns it into its own scroll box and the sticky sidebar jumps away.
+    document.documentElement.classList.add("cv-scroll-lock");
     // An element marked data-autofocus wins; otherwise the first thing in the body, not the close button.
     const target =
       panel.querySelector("[data-autofocus]") ||
@@ -80,7 +81,7 @@ function Dialog({
     return () => {
       document.removeEventListener("keydown", onKey, true);
       stack.splice(stack.indexOf(panel), 1);
-      if (stack.length === 0) document.body.classList.remove("cv-scroll-lock");
+      if (stack.length === 0) document.documentElement.classList.remove("cv-scroll-lock");
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
   }, []);

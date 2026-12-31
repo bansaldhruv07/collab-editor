@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import useDebounce from "../hooks/useDebounce";
 import useStarred from "../hooks/useStarred";
@@ -9,7 +9,20 @@ import documentService from "../services/documentService";
 import DocumentCard from "../components/DocumentCard";
 import CountUp from "../components/CountUp";
 import Alert from "../components/ui/Alert";
-import { IconFlask, IconGrid, IconList, IconPlus, IconSearch, IconStar } from "../components/Icons";
+import Button from "../components/ui/Button";
+import { useConfirm } from "../components/ui/Confirm";
+import Select from "../components/ui/Select";
+import { EmptyState } from "../components/ui/States";
+import Tabs from "../components/ui/Tabs";
+import {
+  IconDocs,
+  IconFlask,
+  IconGrid,
+  IconList,
+  IconPlus,
+  IconSearch,
+  IconStar,
+} from "../components/Icons";
 import { useToast } from "../components/ui/Toast";
 import TemplatePicker from "../components/TemplatePicker";
 import ProgressBar from "../components/ProgressBar";
@@ -42,40 +55,6 @@ const emptyCopy = {
   starred: ["No starred documents", "Hover a document and press the star to keep it close."],
 };
 
-/** The sliding pill under the selected tab: measured, so it fits whatever the labels are. */
-function Tabs({ view, onChange }) {
-  const refs = useRef({});
-  const [pill, setPill] = useState({ left: 4, width: 0 });
-  useLayoutEffect(() => {
-    const el = refs.current[view];
-    if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth });
-  }, [view]);
-  return (
-    <div className="cv-tabs" role="tablist" aria-label="Which documents to show">
-      <span
-        className="cv-tab-pill"
-        style={{ left: pill.left, width: pill.width }}
-        aria-hidden="true"
-      />
-      {VIEWS.map((v) => (
-        <button
-          key={v.id}
-          ref={(el) => {
-            refs.current[v.id] = el;
-          }}
-          type="button"
-          role="tab"
-          aria-selected={view === v.id}
-          className="cv-tab"
-          onClick={() => onChange(v.id)}
-        >
-          {v.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function DashboardPage() {
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -97,6 +76,7 @@ function DashboardPage() {
   const [params, setParams] = useSearchParams();
   const view = VIEWS.some((v) => v.id === params.get("view")) ? params.get("view") : "all";
   const { addToast } = useToast();
+  const confirm = useConfirm();
   const debouncedSearch = useDebounce(searchQuery, 400);
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -209,7 +189,13 @@ function DashboardPage() {
   };
   const handleDelete = useCallback(
     async (id) => {
-      if (!window.confirm("Move this document to the recycle bin?")) return;
+      const sure = await confirm({
+        title: "Move to the recycle bin?",
+        message: "You can restore it from the recycle bin for 30 days.",
+        confirmLabel: "Move to bin",
+        danger: true,
+      });
+      if (!sure) return;
       try {
         await documentService.deleteDocument(id);
         setDocuments((prev) => prev.filter((doc) => doc._id !== id));
@@ -218,7 +204,7 @@ function DashboardPage() {
         addToast("Failed to delete document", "error");
       }
     },
-    [addToast],
+    [addToast, confirm],
   );
   const handleRename = useCallback(
     async (id, title) => {
@@ -295,17 +281,13 @@ function DashboardPage() {
                 : `${String(editedToday)} edited in the last day. Pick up where you left off.`}
             </p>
           </div>
-          <div className="cv-actions" style={{ margin: 0 }}>
-            <button
-              type="button"
-              className="cv-btn cv-btn-primary"
-              onClick={() => setShowTemplatePicker(true)}
-            >
+          <div className="cv-actions cv-hero-actions">
+            <Button onClick={() => setShowTemplatePicker(true)}>
               <IconPlus width={16} height={16} /> New document
-            </button>
-            <button type="button" className="cv-btn" onClick={() => navigate("/playground")}>
+            </Button>
+            <Button variant="secondary" onClick={() => navigate("/playground")}>
               <IconFlask width={16} height={16} /> Try the playground
-            </button>
+            </Button>
           </div>
         </header>
 
@@ -331,7 +313,7 @@ function DashboardPage() {
         </section>
 
         <div className="cv-toolbar">
-          <Tabs view={view} onChange={setView} />
+          <Tabs label="Which documents to show" tabs={VIEWS} value={view} onChange={setView} />
           <label className="cv-field">
             <IconSearch width={16} height={16} />
             <input
@@ -347,18 +329,12 @@ function DashboardPage() {
             </span>
           </label>
           <span className="cv-spacer" />
-          <select
-            className="cv-select"
+          <Select
             value={sort}
             onChange={(e) => setSort(e.target.value)}
             aria-label="Sort documents"
-          >
-            {Object.entries(SORTS).map(([id, s]) => (
-              <option key={id} value={id}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+            options={Object.entries(SORTS).map(([value, { label }]) => ({ value, label }))}
+          />
           <div className="cv-segment" role="group" aria-label="Layout">
             <button
               type="button"
@@ -379,7 +355,13 @@ function DashboardPage() {
           </div>
         </div>
 
-        <Alert message={error} type="error" />
+        <Alert message={error}>
+          {error && (
+            <Button variant="ghost" size="sm" onClick={() => fetchDocuments(true)}>
+              Try again
+            </Button>
+          )}
+        </Alert>
 
         {loading && (
           <div className="cv-grid" aria-busy="true" aria-label="Loading documents">
@@ -390,53 +372,25 @@ function DashboardPage() {
         )}
 
         {!loading && visible.length === 0 && !error && (
-          <div className="cv-empty anim-fade">
-            <svg width="96" height="96" viewBox="0 0 96 96" fill="none" aria-hidden="true">
-              <rect
-                x="18"
-                y="10"
-                width="52"
-                height="68"
-                rx="8"
-                fill="var(--accent-subtle)"
-                stroke="var(--accent-border)"
-                strokeWidth="2"
-              />
-              <rect
-                x="26"
-                y="24"
-                width="30"
-                height="5"
-                rx="2.5"
-                fill="var(--accent-primary)"
-                opacity=".7"
-              />
-              <rect x="26" y="36" width="36" height="4" rx="2" fill="var(--accent-border)" />
-              <rect x="26" y="46" width="26" height="4" rx="2" fill="var(--accent-border)" />
-              <circle cx="68" cy="68" r="16" fill="var(--teal)" />
-              <path d="M68 60v16M60 68h16" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
-            </svg>
-            <h2>{emptyCopy[searchQuery ? "all" : view][0]}</h2>
-            <p>{searchQuery ? `No documents match "${searchQuery}".` : emptyCopy[view][1]}</p>
-            {!searchQuery && view !== "shared" && (
-              <div className="cv-actions">
-                <button
-                  type="button"
-                  className="cv-btn cv-btn-primary"
-                  onClick={() => setShowTemplatePicker(true)}
-                >
-                  <IconPlus width={16} height={16} /> Create a document
-                </button>
-                <button
-                  type="button"
-                  className="cv-btn"
-                  onClick={() => handleCreate(sampleDocument)}
-                >
-                  <IconStar width={16} height={16} /> Try a sample document
-                </button>
-              </div>
-            )}
-          </div>
+          <EmptyState
+            icon={searchQuery ? <IconSearch /> : <IconDocs />}
+            title={emptyCopy[searchQuery ? "all" : view][0]}
+            actions={
+              !searchQuery &&
+              view !== "shared" && (
+                <>
+                  <Button onClick={() => setShowTemplatePicker(true)}>
+                    <IconPlus width={16} height={16} /> Create a document
+                  </Button>
+                  <Button variant="secondary" onClick={() => handleCreate(sampleDocument)}>
+                    <IconStar width={16} height={16} /> Try a sample document
+                  </Button>
+                </>
+              )
+            }
+          >
+            {searchQuery ? `No documents match "${searchQuery}".` : emptyCopy[view][1]}
+          </EmptyState>
         )}
 
         {!loading && visible.length > 0 && (
@@ -461,27 +415,25 @@ function DashboardPage() {
         )}
 
         {pagination && pagination.pages > 1 && (
-          <div className="cv-actions" style={{ marginTop: 28, alignItems: "center" }}>
-            <button
-              type="button"
-              className="cv-btn"
+          <nav className="cv-actions cv-pager" aria-label="Pages">
+            <Button
+              variant="secondary"
               disabled={currentPage === 1}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             >
               Previous
-            </button>
-            <span style={{ fontSize: 14, color: "var(--text-secondary)" }}>
+            </Button>
+            <span>
               Page {currentPage} of {pagination.pages}
             </span>
-            <button
-              type="button"
-              className="cv-btn"
+            <Button
+              variant="secondary"
               disabled={currentPage === pagination.pages}
               onClick={() => setCurrentPage((p) => Math.min(pagination.pages, p + 1))}
             >
               Next
-            </button>
-          </div>
+            </Button>
+          </nav>
         )}
       </div>
       {showTemplatePicker && (

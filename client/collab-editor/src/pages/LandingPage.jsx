@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
+import { IconMoon, IconSun } from "../components/Icons";
 import "../styles/landing.css";
 
 // Every number below is copied from docs/BENCHMARKS.md, where the raw output of each run is linked. Anything that was
@@ -165,7 +166,7 @@ function LandingPage() {
             onClick={toggleTheme}
             aria-label={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`}
           >
-            {resolvedTheme === "dark" ? "☀" : "☾"}
+            {resolvedTheme === "dark" ? <IconSun /> : <IconMoon />}
           </button>
         </nav>
       </header>

@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import NotificationBell from "./NotificationBell";
 import Logo from "./Logo";
+import Avatar from "./ui/Avatar";
+import IconButton from "./ui/IconButton";
+import Menu from "./ui/Menu";
 import {
   IconDocs,
   IconFlask,
@@ -13,6 +16,7 @@ import {
   IconMoon,
   IconPlus,
   IconSearch,
+  IconSidebar,
   IconStar,
   IconSun,
   IconTrash,
@@ -21,13 +25,14 @@ import {
 } from "./Icons";
 import "../styles/app.css";
 
-const initials = (name) =>
-  (name || "?")
-    .split(" ")
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
+const COLLAPSED_KEY = "converge.sidebar";
+const readCollapsed = () => {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === "collapsed";
+  } catch {
+    return false;
+  }
+};
 
 // Pages that bring their own chrome: sign-in, the public front pages, and the editor (it has its own toolbar).
 function hasOwnChrome(pathname, signedIn) {
@@ -41,33 +46,30 @@ function Layout({ children }) {
   const { resolvedTheme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
-  const [menuOpen, setMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const menuRef = useRef(null);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
 
-  // Close the drawer and menu whenever the page changes.
+  // Close the drawer whenever the page changes.
   useEffect(() => {
     setDrawerOpen(false);
-    setMenuOpen(false);
   }, [location.pathname, location.search]);
 
   useEffect(() => {
-    const onDown = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
-    };
     const onKey = (e) => {
-      if (e.key === "Escape") {
-        setMenuOpen(false);
-        setDrawerOpen(false);
-      }
+      if (e.key === "Escape") setDrawerOpen(false);
     };
-    document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, []);
+
+  const toggleCollapsed = () => {
+    setCollapsed(!collapsed);
+    try {
+      localStorage.setItem(COLLAPSED_KEY, collapsed ? "open" : "collapsed");
+    } catch {
+      // not remembered, still works
+    }
+  };
 
   if (hasOwnChrome(location.pathname, Boolean(user))) return children;
 
@@ -105,10 +107,11 @@ function Layout({ children }) {
       current: location.pathname === "/trash",
     },
   ];
+  const tip = (label) => (collapsed ? { "data-tip": label, "data-tip-side": "right" } : {});
   const openPalette = () => window.dispatchEvent(new Event("converge:palette"));
 
   return (
-    <div className="cv-shell">
+    <div className={`cv-shell${collapsed ? " cv-collapsed" : ""}`}>
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -120,13 +123,17 @@ function Layout({ children }) {
       <aside className={`cv-sidebar${drawerOpen ? " cv-open" : ""}`} aria-label="Sidebar">
         <Link to="/dashboard" className="cv-brand" aria-label="Converge, home">
           <Logo />
-          Converge
+          <span className="cv-sidebar-text">Converge</span>
         </Link>
 
-        <button type="button" className="cv-newbtn" onClick={() => navigate("/dashboard?new=1")}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <IconPlus /> New document
-          </span>
+        <button
+          type="button"
+          className="cv-newbtn"
+          onClick={() => navigate("/dashboard?new=1")}
+          {...tip("New document")}
+        >
+          <IconPlus />
+          <span className="cv-sidebar-text">New document</span>
         </button>
 
         <nav className="cv-nav" aria-label="Documents">
@@ -138,69 +145,75 @@ function Layout({ children }) {
               className="cv-navlink"
               aria-current={current ? "page" : undefined}
               onClick={() => navigate(to)}
+              {...tip(label)}
             >
               <Icon />
-              {label}
+              <span className="cv-sidebar-text">{label}</span>
             </button>
           ))}
           <span className="cv-nav-label">Explore</span>
-          <button type="button" className="cv-navlink" onClick={() => navigate("/playground")}>
+          <button
+            type="button"
+            className="cv-navlink"
+            onClick={() => navigate("/playground")}
+            {...tip("Network playground")}
+          >
             <IconFlask />
-            Network playground
+            <span className="cv-sidebar-text">Network playground</span>
           </button>
         </nav>
 
-        <div className="cv-sidebar-foot" ref={menuRef}>
-          {menuOpen && (
-            <div className="cv-menu" role="menu">
-              <button type="button" role="menuitem" onClick={() => navigate("/profile")}>
-                <IconUser /> Profile
-              </button>
-              <button type="button" role="menuitem" onClick={() => navigate("/settings")}>
-                <IconGear /> Settings
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="cv-danger"
-                onClick={() => {
+        <div className="cv-sidebar-foot">
+          <Menu
+            label="Account"
+            side="top"
+            align="stretch"
+            items={[
+              { label: "Profile", icon: <IconUser />, onSelect: () => navigate("/profile") },
+              { label: "Settings", icon: <IconGear />, onSelect: () => navigate("/settings") },
+              {
+                label: "Sign out",
+                icon: <IconLogout />,
+                danger: true,
+                onSelect: () => {
                   logout();
                   navigate("/login");
-                }}
-              >
-                <IconLogout /> Sign out
+                },
+              },
+            ]}
+            trigger={(props) => (
+              <button {...props} className="cv-usercard">
+                <Avatar name={user?.name} />
+                <span className="cv-sidebar-text">
+                  <strong>{user?.name}</strong>
+                  <small>{user?.email}</small>
+                </span>
               </button>
-            </div>
-          )}
-          <button
-            type="button"
-            className="cv-usercard"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <span className="cv-avatar" aria-hidden="true">
-              {initials(user?.name)}
-            </span>
-            <span style={{ minWidth: 0 }}>
-              <strong>{user?.name}</strong>
-              <small>{user?.email}</small>
-            </span>
-          </button>
+            )}
+          />
         </div>
       </aside>
 
       <div className="cv-main">
         <header className="cv-topbar">
-          <button
-            type="button"
-            className="cv-iconbtn cv-hamburger"
-            aria-label="Open the sidebar"
+          <IconButton
+            className="cv-hamburger"
+            label="Open the sidebar"
+            tipAlign="start"
             aria-expanded={drawerOpen}
             onClick={() => setDrawerOpen(true)}
           >
             <IconMenu />
-          </button>
+          </IconButton>
+          <IconButton
+            className="cv-collapse"
+            label={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
+            variant="ghost"
+            tipAlign="start"
+            onClick={toggleCollapsed}
+          >
+            <IconSidebar />
+          </IconButton>
           <button type="button" className="cv-search" onClick={openPalette}>
             <IconSearch width={16} height={16} />
             <span>Search or jump to...</span>
@@ -210,17 +223,15 @@ function Layout({ children }) {
           </button>
           <span className="cv-spacer" />
           <NotificationBell />
-          <button
-            type="button"
-            className="cv-iconbtn"
+          <IconButton
+            label={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`}
+            tipAlign="end"
             onClick={toggleTheme}
-            aria-label={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`}
-            title={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`}
           >
             <span key={resolvedTheme} className="cv-theme-icon">
               {resolvedTheme === "dark" ? <IconSun /> : <IconMoon />}
             </span>
-          </button>
+          </IconButton>
         </header>
         <main id="main-content" key={location.pathname} className="page-enter">
           {children}

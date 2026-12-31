@@ -88,7 +88,7 @@ describe("Dialog", () => {
     expect(onClosed).toHaveBeenCalledTimes(1);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(button("Open"));
-    expect(document.body.classList.contains("cv-scroll-lock")).toBe(false);
+    expect(document.documentElement.classList.contains("cv-scroll-lock")).toBe(false);
   });
 
   it("closes on a click outside, but not on a drag that ends outside", async () => {

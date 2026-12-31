@@ -124,7 +124,7 @@ function CommandPalette({ onClose }) {
           placeholder="Search documents or type a command..."
           role="combobox"
           aria-label="Search documents or type a command"
-          aria-expanded="true"
+          aria-expanded={results.length > 0}
           aria-controls="cv-palette-list"
           aria-activedescendant={results[selected] ? `cv-cmd-${results[selected].id}` : undefined}
         />
@@ -134,9 +134,6 @@ function CommandPalette({ onClose }) {
         </span>
       </div>
       <div className="cv-palette-list" id="cv-palette-list" role="listbox" aria-label="Results">
-        {results.length === 0 && !loading && (
-          <p className="cv-palette-empty">No results for &quot;{query}&quot;</p>
-        )}
         {groups.map((category) => (
           <div key={category} role="group" aria-label={category}>
             <h3 className="cv-label" aria-hidden="true">
@@ -163,6 +160,11 @@ function CommandPalette({ onClose }) {
           </div>
         ))}
       </div>
+      {results.length === 0 && !loading && (
+        <p className="cv-palette-empty" role="status">
+          No results for &quot;{query}&quot;
+        </p>
+      )}
       <div className="cv-palette-foot" aria-hidden="true">
         <span>↑↓ navigate</span>
         <span>↵ select</span>

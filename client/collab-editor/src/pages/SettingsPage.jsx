@@ -6,6 +6,13 @@ import userService from "../services/userService";
 import { useToast } from "../components/ui/Toast";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
+import { IconMonitor, IconMoon, IconSun } from "../components/Icons";
+
+const THEMES = [
+  { id: "light", label: "Light", Icon: IconSun, desc: "Warm paper" },
+  { id: "dark", label: "Dark", Icon: IconMoon, desc: "Easy on the eyes" },
+  { id: "system", label: "System", Icon: IconMonitor, desc: "Follow this device" },
+];
 function SettingsPage() {
   const { logout } = useAuth();
   const { theme, setTheme } = useTheme();
@@ -76,165 +83,77 @@ function SettingsPage() {
     }
   };
   return (
-    <div style={{ maxWidth: "640px", margin: "0 auto", padding: "32px 16px 80px" }}>
-      <div style={{ marginBottom: "32px" }}>
-        <h1
-          style={{
-            fontSize: "24px",
-            fontWeight: "750",
-            color: "var(--text-primary)",
-            letterSpacing: "-0.02em",
-          }}
-        >
-          Settings
-        </h1>
-        <p style={{ color: "var(--text-muted)", marginTop: "4px", fontSize: "14px" }}>
-          Manage your account appearance, security, and preferences
-        </p>
-      </div>
-
-      {/* Appearance Section */}
-      <div
-        style={{
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border-color)",
-          borderRadius: "12px",
-          padding: "24px",
-          marginBottom: "24px",
-          boxShadow: "var(--shadow-sm)",
-        }}
-      >
-        <h2
-          style={{
-            fontSize: "16px",
-            fontWeight: "650",
-            color: "var(--text-primary)",
-            marginBottom: "4px",
-          }}
-        >
-          Appearance
-        </h2>
-        <p style={{ fontSize: "13px", color: "var(--text-muted)", marginBottom: "18px" }}>
-          Customize your workspace interface theme
-        </p>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" }}>
-          {[
-            { id: "light", label: "Light", icon: "☀️", desc: "Clean paper style" },
-            { id: "dark", label: "Dark", icon: "🌙", desc: "Easy on the eyes" },
-            { id: "system", label: "System", icon: "💻", desc: "Sync with OS" },
-          ].map((opt) => (
-            <button
-              key={opt.id}
-              onClick={() => setTheme(opt.id)}
-              style={{
-                padding: "16px 12px",
-                borderRadius: "10px",
-                border:
-                  theme === opt.id
-                    ? "2px solid var(--accent-primary)"
-                    : "1px solid var(--border-color)",
-                background: theme === opt.id ? "var(--accent-subtle)" : "var(--bg-secondary)",
-                cursor: "pointer",
-                textAlign: "center",
-                transition: "all 0.15s ease",
-              }}
-            >
-              <div style={{ fontSize: "24px", marginBottom: "6px" }}>{opt.icon}</div>
-              <div
-                style={{
-                  fontSize: "14px",
-                  fontWeight: "600",
-                  color: theme === opt.id ? "var(--accent-primary)" : "var(--text-primary)",
-                }}
-              >
-                {opt.label}
-              </div>
-              <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>
-                {opt.desc}
-              </div>
-            </button>
-          ))}
+    <div className="cv-page cv-page-form">
+      <header className="cv-pagehead">
+        <div>
+          <h1>Settings</h1>
+          <p>Appearance and security for your account</p>
         </div>
-      </div>
+      </header>
 
-      <div
-        style={{
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border-color)",
-          borderRadius: "12px",
-          padding: "24px",
-          marginBottom: "24px",
-          boxShadow: "var(--shadow-sm)",
-        }}
-      >
-        <h2
-          style={{
-            fontSize: "16px",
-            fontWeight: "650",
-            color: "var(--text-primary)",
-            marginBottom: "6px",
-          }}
-        >
-          Change password
-        </h2>
-        <p style={{ fontSize: "13px", color: "var(--text-muted)", marginBottom: "20px" }}>
-          Use a strong password with at least 6 characters
-        </p>
-        <form onSubmit={handlePasswordSubmit}>
+      <section className="cv-card-panel">
+        <h2>Appearance</h2>
+        <p className="cv-note">Choose how Converge looks on this device</p>
+        <fieldset className="cv-choices" aria-label="Theme">
+          {THEMES.map(({ id, label, Icon, desc }) => (
+            <label key={id} className="cv-choice">
+              <input
+                type="radio"
+                name="theme"
+                checked={theme === id}
+                onChange={() => setTheme(id)}
+              />
+              <Icon width={22} height={22} />
+              <strong>{label}</strong>
+              <span>{desc}</span>
+            </label>
+          ))}
+        </fieldset>
+      </section>
+
+      <section className="cv-card-panel">
+        <h2>Change password</h2>
+        <p className="cv-note">Use a strong password with at least 6 characters</p>
+        <form onSubmit={handlePasswordSubmit} noValidate>
           <Input
             label="Current password"
             name="currentPassword"
             type="password"
+            autoComplete="current-password"
             value={passwordForm.currentPassword}
             onChange={handlePasswordChange}
-            placeholder="Your current password"
             error={passwordErrors.currentPassword}
           />
           <Input
             label="New password"
             name="newPassword"
             type="password"
+            autoComplete="new-password"
             value={passwordForm.newPassword}
             onChange={handlePasswordChange}
-            placeholder="At least 6 characters"
+            hint="At least 6 characters"
             error={passwordErrors.newPassword}
           />
           <Input
             label="Confirm new password"
             name="confirmPassword"
             type="password"
+            autoComplete="new-password"
             value={passwordForm.confirmPassword}
             onChange={handlePasswordChange}
-            placeholder="Repeat new password"
             error={passwordErrors.confirmPassword}
           />
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <div className="cv-form-end">
             <Button type="submit" loading={passwordLoading}>
               Update password
             </Button>
           </div>
         </form>
-      </div>
-      <div
-        style={{
-          background: "var(--bg-surface)",
-          border: "1.5px solid var(--danger-border)",
-          borderRadius: "12px",
-          padding: "24px",
-          boxShadow: "var(--shadow-sm)",
-        }}
-      >
-        <h2
-          style={{
-            fontSize: "16px",
-            fontWeight: "650",
-            color: "var(--danger-primary)",
-            marginBottom: "6px",
-          }}
-        >
-          Danger zone
-        </h2>
-        <p style={{ fontSize: "13px", color: "var(--text-muted)", marginBottom: "20px" }}>
+      </section>
+
+      <section className="cv-card-panel cv-card-danger">
+        <h2>Danger zone</h2>
+        <p className="cv-note">
           Permanently delete your account and all your documents. This cannot be undone.
         </p>
         {!showDeleteConfirm ? (
@@ -242,32 +161,19 @@ function SettingsPage() {
             Delete my account
           </Button>
         ) : (
-          <div
-            style={{
-              background: "var(--danger-bg)",
-              border: "1px solid var(--danger-border)",
-              borderRadius: "10px",
-              padding: "16px",
-            }}
-          >
-            <p
-              style={{
-                fontSize: "14px",
-                fontWeight: "500",
-                color: "var(--danger-text)",
-                marginBottom: "12px",
-              }}
-            >
+          <div>
+            <p className="cv-danger-text">
               Are you absolutely sure? Enter your password to confirm deletion.
             </p>
             <Input
               label="Your password"
               type="password"
+              name="deletePassword"
+              autoComplete="current-password"
               value={deletePassword}
               onChange={(e) => setDeletePassword(e.target.value)}
-              placeholder="Enter your password to confirm"
             />
-            <div style={{ display: "flex", gap: "10px", marginTop: "4px" }}>
+            <div className="cv-row-form">
               <Button
                 variant="secondary"
                 onClick={() => {
@@ -283,7 +189,7 @@ function SettingsPage() {
             </div>
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

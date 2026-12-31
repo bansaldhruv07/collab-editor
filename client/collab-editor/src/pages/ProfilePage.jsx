@@ -4,6 +4,7 @@ import userService from "../services/userService";
 import { useToast } from "../components/ui/Toast";
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
+import Avatar from "../components/ui/Avatar";
 function ProfilePage() {
   const { user, updateUser } = useAuth();
   const { addToast } = useToast();
@@ -13,6 +14,22 @@ function ProfilePage() {
   });
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
+  // The sign-in response has no join date; the profile endpoint does.
+  const [joinedAt, setJoinedAt] = useState(user?.createdAt);
+  useEffect(() => {
+    let cancelled = false;
+    userService
+      .getProfile()
+      .then((profile) => {
+        if (!cancelled) setJoinedAt(profile.createdAt);
+      })
+      .catch(() => {
+        // The line is simply left out; nothing else on the page depends on it.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   useEffect(() => {
     if (user) {
       setFormData({ name: user.name || "", email: user.email || "" });
@@ -55,123 +72,54 @@ function ProfilePage() {
       setLoading(false);
     }
   };
-  const memberSince = user?.createdAt
-    ? new Date(user.createdAt).toLocaleDateString("en-US", {
+  const memberSince = joinedAt
+    ? new Date(joinedAt).toLocaleDateString("en-US", {
         month: "long",
         year: "numeric",
       })
-    : "Unknown";
+    : "";
   return (
-    <div style={{ maxWidth: "640px", margin: "0 auto", padding: "24px 16px" }}>
-      <div style={{ marginBottom: "32px" }}>
-        <h1
-          style={{
-            fontSize: "24px",
-            fontWeight: "700",
-            color: "var(--text-primary)",
-            letterSpacing: "-0.02em",
-          }}
-        >
-          Profile
-        </h1>
-        <p style={{ color: "var(--text-secondary)", marginTop: "4px" }}>
-          Manage your personal information
-        </p>
-      </div>
-      <div
-        style={{
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border-color)",
-          borderRadius: "12px",
-          padding: "24px",
-          marginBottom: "24px",
-          display: "flex",
-          alignItems: "center",
-          gap: "20px",
-          boxShadow: "var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.05))",
-        }}
-      >
-        <div
-          style={{
-            width: "72px",
-            height: "72px",
-            borderRadius: "50%",
-            background: "var(--accent-primary)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "26px",
-            fontWeight: "700",
-            color: "#fff",
-            flexShrink: 0,
-          }}
-        >
-          {user?.name
-            ?.split(" ")
-            .map((w) => w[0])
-            .join("")
-            .toUpperCase()
-            .slice(0, 2)}
-        </div>
+    <div className="cv-page cv-page-form">
+      <header className="cv-pagehead">
         <div>
-          <p style={{ fontSize: "18px", fontWeight: "600", color: "var(--text-primary)" }}>
-            {user?.name}
-          </p>
-          <p style={{ fontSize: "14px", color: "var(--text-muted)", marginTop: "2px" }}>
-            Member since {memberSince}
-          </p>
+          <h1>Profile</h1>
+          <p>Your name and email address</p>
         </div>
-      </div>
-      <div
-        style={{
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border-color)",
-          borderRadius: "12px",
-          padding: "24px",
-          boxShadow: "var(--shadow-sm, 0 1px 3px rgba(0,0,0,0.05))",
-        }}
-      >
-        <h2
-          style={{
-            fontSize: "16px",
-            fontWeight: "600",
-            color: "var(--text-primary)",
-            marginBottom: "20px",
-          }}
-        >
-          Personal information
-        </h2>
-        <form onSubmit={handleSubmit}>
+      </header>
+      <section className="cv-card-panel cv-identity">
+        <Avatar name={user?.name} size={72} />
+        <div>
+          <p>{user?.name}</p>
+          {memberSince && <span className="cv-note">Member since {memberSince}</span>}
+        </div>
+      </section>
+      <section className="cv-card-panel">
+        <h2>Personal information</h2>
+        <form onSubmit={handleSubmit} noValidate>
           <Input
             label="Full name"
             name="name"
+            autoComplete="name"
             value={formData.name}
             onChange={handleChange}
-            placeholder="Your full name"
             error={errors.name}
           />
           <Input
             label="Email address"
             name="email"
             type="email"
+            autoComplete="email"
             value={formData.email}
             onChange={handleChange}
-            placeholder="your@email.com"
             error={errors.email}
           />
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              marginTop: "8px",
-            }}
-          >
+          <div className="cv-form-end">
             <Button type="submit" loading={loading}>
               Save changes
             </Button>
           </div>
         </form>
-      </div>
+      </section>
     </div>
   );
 }

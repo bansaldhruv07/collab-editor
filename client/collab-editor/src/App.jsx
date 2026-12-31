@@ -5,6 +5,7 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { SocketProvider } from "./context/SocketContext";
 import { ToastProvider } from "./components/ui/Toast";
 import { ConfirmProvider } from "./components/ui/Confirm";
+import { LoadingState } from "./components/ui/States";
 import ProtectedRoute from "./components/ProtectedRoute";
 import JoinPage from "./pages/JoinPage";
 import Layout from "./components/Layout";
@@ -24,29 +25,7 @@ const PlaygroundPage = lazy(() => import("./pages/PlaygroundPage"));
 import ErrorBoundary from "./components/ErrorBoundary";
 import OfflineBanner from "./components/OfflineBanner";
 function PageLoader() {
-  return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "var(--bg-primary, #F9FAFB)",
-      }}
-    >
-      <div
-        style={{
-          width: "36px",
-          height: "36px",
-          border: "3px solid var(--border-color, #E5E7EB)",
-          borderTop: "3px solid var(--accent-primary, #4F46E5)",
-          borderRadius: "50%",
-          animation: "spin 0.8s linear infinite",
-        }}
-      />
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
-  );
+  return <LoadingState label="Loading..." />;
 }
 function AppContent() {
   const [showCommandPalette, setShowCommandPalette] = useState(false);

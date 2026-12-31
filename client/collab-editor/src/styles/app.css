@@ -21,40 +21,12 @@
   border-right: 1px solid var(--border-color);
   z-index: 60;
 }
-.cv-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 2px 8px 6px;
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  color: var(--text-primary);
-}
-.cv-logo path {
-  stroke-dasharray: 40;
-  stroke-dashoffset: 40;
-  animation: draw 900ms var(--ease-out) 150ms forwards;
-}
-.cv-logo circle {
-  transform-origin: center;
-  animation: pop 500ms var(--ease-spring) 900ms both;
-}
-.cv-brand:hover .cv-logo {
-  transform: rotate(-8deg) scale(1.06);
-}
-.cv-logo {
-  transition: transform var(--dur-med) var(--ease-spring);
-}
-
 .cv-newbtn {
   position: relative;
   overflow: hidden;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   padding: 11px 14px;
   border: none;
@@ -77,7 +49,10 @@
 .cv-newbtn:active {
   transform: translateY(1px) scale(0.99);
 }
-.cv-newbtn::after {
+.cv-newbtn[data-tip] {
+  overflow: visible;
+}
+.cv-newbtn:not([data-tip])::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -89,7 +64,7 @@
   );
   transform: translateX(-120%);
 }
-.cv-newbtn:hover::after {
+.cv-newbtn:not([data-tip]):hover::after {
   transform: translateX(120%);
   transition: transform 700ms var(--ease-out);
 }
@@ -115,6 +90,16 @@
 }
 .cv-search span:first-of-type {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Phones have no Ctrl key, and the room is better used for the label. */
+@media (max-width: 640px) {
+  .cv-search .cv-kbd {
+    display: none;
+  }
 }
 
 .cv-nav {
@@ -194,6 +179,8 @@
   position: relative;
   margin-top: auto;
   display: grid;
+  /* A long email is cut off instead of widening the column past the sidebar. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .cv-foot-row {
@@ -202,6 +189,7 @@
   gap: 8px;
 }
 .cv-usercard {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -254,6 +242,9 @@
 .cv-hamburger {
   display: none;
 }
+.cv-sidebar-text {
+  min-width: 0;
+}
 .cv-backdrop {
   display: none;
 }
@@ -261,7 +252,47 @@
   min-width: 0;
 }
 
+/* A narrow sidebar with icons only. On small screens the sidebar is a drawer instead, so this does not apply. */
+@media (min-width: 881px) {
+  .cv-collapsed {
+    --sidebar-width: 68px;
+  }
+  .cv-collapsed .cv-sidebar {
+    align-items: stretch;
+    padding-inline: 10px;
+    backdrop-filter: none;
+    background: var(--bg-surface);
+  }
+  .cv-collapsed .cv-sidebar-text,
+  .cv-collapsed .cv-nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .cv-collapsed .cv-brand,
+  .cv-collapsed .cv-newbtn,
+  .cv-collapsed .cv-navlink,
+  .cv-collapsed .cv-usercard {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .cv-collapsed .cv-navlink::before {
+    left: -10px;
+  }
+  .cv-collapsed .cv-nav {
+    gap: 4px;
+  }
+  .cv-collapsed .cv-menu-stretch {
+    right: auto;
+  }
+}
 @media (max-width: 880px) {
+  .cv-collapse {
+    display: none;
+  }
   .cv-shell {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -542,10 +573,16 @@
   background: var(--teal-subtle);
   color: var(--teal);
 }
-.cv-dots {
+.cv-card-menu {
   position: absolute;
   right: 14px;
   top: 14px;
+}
+/* A card with an open menu sits above its neighbours. */
+.cv-card:has([aria-expanded="true"]) {
+  z-index: 5;
+}
+.cv-dots {
   display: grid;
   place-items: center;
   width: 30px;
@@ -563,6 +600,28 @@
 .cv-dots[aria-expanded="true"] {
   opacity: 1;
 }
+/* No hover on touch screens, so the button is always there. */
+@media (hover: none) {
+  .cv-dots,
+  .cv-star {
+    opacity: 1;
+    transform: none;
+  }
+}
+.cv-card-rename {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+}
+.cv-hero-actions {
+  margin: 0;
+}
+.cv-pager {
+  align-items: center;
+  margin-top: var(--space-6);
+  font-size: var(--text-md);
+  color: var(--text-secondary);
+}
+
 /* List layout: the same cards as rows. */
 .cv-list {
   display: grid;
@@ -613,7 +672,6 @@
   background: none;
 }
 .cv-list .cv-dots {
-  position: static;
   opacity: 1;
   background: none;
 }

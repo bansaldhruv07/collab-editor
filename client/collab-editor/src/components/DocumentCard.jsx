@@ -1,7 +1,9 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { colorForId } from "../utils/docColor";
 import { timeAgo } from "../utils/relativeTime";
+import Avatar from "./ui/Avatar";
+import Menu from "./ui/Menu";
 import { IconCopy, IconDots, IconOpen, IconPencil, IconStar, IconTrash } from "./Icons";
 
 // Widths of the pretend text lines on the paper thumbnail, chosen from the id so each document looks a little different.
@@ -30,33 +32,21 @@ const DocumentCard = memo(function DocumentCard({
   const isOwner = ownerId === currentUserId;
   const ownerName = owner?.name || "You";
   const color = colorForId(document._id);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [title, setTitle] = useState(document.title);
-  const ref = useRef(null);
-
-  useEffect(() => {
-    const onDown = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setMenuOpen(false);
-    };
-    window.document.addEventListener("mousedown", onDown);
-    return () => window.document.removeEventListener("mousedown", onDown);
-  }, []);
 
   const open = () => {
-    if (!renaming && !menuOpen) navigate(`/document/${document._id}`);
+    if (!renaming) navigate(`/document/${document._id}`);
   };
   const submitRename = (e) => {
     e.preventDefault();
     const next = title.trim();
     if (next && next !== document.title) onRename(document._id, next);
     setRenaming(false);
-    setMenuOpen(false);
   };
 
   return (
     <article
-      ref={ref}
       className="cv-card"
       tabIndex={0}
       aria-label={`${document.title}, updated ${timeAgo(document.updatedAt)}`}
@@ -94,73 +84,50 @@ const DocumentCard = memo(function DocumentCard({
       >
         <IconStar width={16} height={16} />
       </button>
-      <button
-        type="button"
-        className="cv-dots"
-        aria-label={`Options for ${document.title}`}
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        onClick={(e) => {
-          e.stopPropagation();
-          setMenuOpen((v) => !v);
-        }}
-      >
-        <IconDots width={16} height={16} />
-      </button>
-
-      {menuOpen && (
-        <div className="cv-popover" role="menu" onClick={(e) => e.stopPropagation()}>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => navigate(`/document/${document._id}`)}
-          >
-            <IconOpen width={16} height={16} /> Open
+      <Menu
+        className="cv-card-menu"
+        label={`Options for ${document.title}`}
+        items={[
+          {
+            label: "Open",
+            icon: <IconOpen width={16} height={16} />,
+            onSelect: () => navigate(`/document/${document._id}`),
+          },
+          isOwner && {
+            label: "Rename",
+            icon: <IconPencil width={16} height={16} />,
+            onSelect: () => {
+              setTitle(document.title);
+              setRenaming(true);
+            },
+          },
+          {
+            label: "Make a copy",
+            icon: <IconCopy width={16} height={16} />,
+            onSelect: () => onDuplicate(document._id),
+          },
+          isOwner && {
+            label: "Move to bin",
+            icon: <IconTrash width={16} height={16} />,
+            onSelect: () => onDelete(document._id),
+            danger: true,
+          },
+        ]}
+        trigger={(props) => (
+          <button {...props} className="cv-dots" aria-label={`Options for ${document.title}`}>
+            <IconDots width={16} height={16} />
           </button>
-          {isOwner && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setRenaming(true);
-                setMenuOpen(false);
-              }}
-            >
-              <IconPencil width={16} height={16} /> Rename
-            </button>
-          )}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setMenuOpen(false);
-              onDuplicate(document._id);
-            }}
-          >
-            <IconCopy width={16} height={16} /> Make a copy
-          </button>
-          {isOwner && (
-            <button
-              type="button"
-              role="menuitem"
-              className="cv-danger"
-              onClick={() => {
-                setMenuOpen(false);
-                onDelete(document._id);
-              }}
-            >
-              <IconTrash width={16} height={16} /> Move to bin
-            </button>
-          )}
-        </div>
-      )}
+        )}
+      />
 
       <div className="cv-card-body">
         {renaming ? (
           <form onSubmit={submitRename} onClick={(e) => e.stopPropagation()}>
             <input
               autoFocus
+              className="cv-input cv-card-rename"
               value={title}
+              maxLength={100}
               aria-label="Document title"
               onChange={(e) => setTitle(e.target.value)}
               onBlur={submitRename}
@@ -170,25 +137,13 @@ const DocumentCard = memo(function DocumentCard({
                   setRenaming(false);
                 }
               }}
-              style={{
-                width: "100%",
-                padding: "6px 8px",
-                border: "1.5px solid var(--accent-primary)",
-                borderRadius: 8,
-                background: "var(--bg-primary)",
-                color: "var(--text-primary)",
-                fontFamily: "var(--font-display)",
-                fontSize: 16,
-              }}
             />
           </form>
         ) : (
           <h3>{document.title}</h3>
         )}
         <div className="cv-meta">
-          <span className="cv-avatar" aria-hidden="true">
-            {ownerName.charAt(0).toUpperCase()}
-          </span>
+          <Avatar name={ownerName} size={22} />
           <span>{timeAgo(document.updatedAt)}</span>
           {!isOwner && <span className="cv-badge">Shared</span>}
         </div>

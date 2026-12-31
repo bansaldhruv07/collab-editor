@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { IconAlert, IconArrowLeft, IconCheck, IconClock, IconWifiOff } from "../components/Icons";
 import PlaygroundEditor from "../playground/PlaygroundEditor";
 import { Simulation } from "../playground/simulation";
 import { DEFAULT_CONDITIONS, PRESETS } from "../playground/simulatedNetwork";
@@ -7,14 +8,14 @@ import "../styles/playground.css";
 
 const USER_COLORS = ["#4f46e5", "#0e7490"];
 const VERDICT = {
-  converged: { icon: "✓", text: "Everyone has exactly the same document.", tone: "ok" },
-  settling: { icon: "…", text: "Messages are still on their way.", tone: "wait" },
+  converged: { Icon: IconCheck, text: "Everyone has exactly the same document.", tone: "ok" },
+  settling: { Icon: IconClock, text: "Messages are still on their way.", tone: "wait" },
   offline: {
-    icon: "⏸",
+    Icon: IconWifiOff,
     text: "Someone is offline. Their edits wait for them to come back.",
     tone: "wait",
   },
-  diverged: { icon: "✗", text: "The copies DIFFER. This should never happen.", tone: "bad" },
+  diverged: { Icon: IconAlert, text: "The copies DIFFER. This should never happen.", tone: "bad" },
 };
 const KIND_LABEL = {
   send: "send",
@@ -99,7 +100,7 @@ function PlaygroundPage() {
     <div className="playground">
       <header className="playground-header">
         <Link to="/" className="playground-back">
-          ← Converge
+          <IconArrowLeft width={14} height={14} /> Converge
         </Link>
         <h1>Network playground</h1>
         <p>
@@ -169,7 +170,7 @@ function PlaygroundPage() {
         role="status"
         aria-live="polite"
       >
-        <span aria-hidden="true">{verdict.icon}</span> {verdict.text}
+        <verdict.Icon width={16} height={16} /> {verdict.text}
         {snapshot && snapshot.inFlight > 0 && (
           <span className="playground-flight"> {snapshot.inFlight} on the wire</span>
         )}

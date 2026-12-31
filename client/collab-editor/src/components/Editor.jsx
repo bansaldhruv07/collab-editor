@@ -3,6 +3,7 @@ import Quill from "quill";
 import "quill/dist/quill.snow.css";
 import "../styles/editor.css";
 import { RemoteCursorLayer } from "./remoteCursors";
+import { labelToolbar } from "./toolbarLabels";
 import { TOO_LARGE_MESSAGE, isTooLargeToSync } from "../utils/editLimits";
 const TOOLBAR_OPTIONS = [
   [{ header: [1, 2, 3, false] }],
@@ -77,6 +78,7 @@ const Editor = forwardRef(function Editor(
       placeholder: "Start writing...",
     });
     quillRef.current = quill;
+    labelToolbar(quill.getModule("toolbar").container);
     cursorsRef.current = new RemoteCursorLayer(quill);
     quill.enable(false); // the sync session enables it once the document has loaded
     quill.on("text-change", (delta, oldDelta, source) => {

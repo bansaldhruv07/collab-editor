@@ -30,26 +30,8 @@ function ProgressBar({ loading }) {
   }, [loading]);
   if (!visible) return null;
   return (
-    <div
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        height: "3px",
-        zIndex: 9999,
-        background: "#E5E7EB",
-      }}
-    >
-      <div
-        style={{
-          height: "100%",
-          width: `${progress}%`,
-          background: "linear-gradient(90deg, #4F46E5, #7C3AED)",
-          transition: progress === 100 ? "width 0.2s ease" : "width 0.3s ease",
-          borderRadius: "0 2px 2px 0",
-        }}
-      />
+    <div className="cv-progress" aria-hidden="true">
+      <div style={{ width: `${progress}%` }} />
     </div>
   );
 }

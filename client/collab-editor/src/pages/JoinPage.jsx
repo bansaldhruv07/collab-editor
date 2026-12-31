@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import documentService from "../services/documentService";
+import { EmptyState, LoadingState } from "../components/ui/States";
+import { IconShare } from "../components/Icons";
 import { tokenFromHash, PENDING_JOIN_KEY } from "../utils/shareLink";
 
 // While someone signs in or registers, the invite waits in sessionStorage: this tab only, gone when it closes.
@@ -56,7 +58,7 @@ function JoinPage() {
     };
   }, [loading, user, token, navigate]);
 
-  if (loading) return <div style={{ padding: "2rem" }}>Loading...</div>;
+  if (loading) return <LoadingState label="Loading..." />;
   if (!user && token) {
     writePending(token);
     return <Navigate to="/login" replace />;
@@ -70,15 +72,19 @@ function JoinPage() {
     );
   }
   if (problem) return <Message title="This link did not work">{problem}</Message>;
-  return <div style={{ padding: "2rem" }}>Opening the document...</div>;
+  return <LoadingState label="Opening the document..." />;
 }
 
 function Message({ title, children }) {
   return (
-    <div style={{ maxWidth: "460px", margin: "15vh auto", padding: "0 24px", textAlign: "center" }}>
-      <h1 style={{ fontSize: "22px", color: "var(--text-primary)" }}>{title}</h1>
-      <p style={{ color: "var(--text-secondary)", margin: "12px 0 24px" }}>{children}</p>
-      <Link to="/dashboard">Go to my documents</Link>
+    <div className="cv-page cv-page-form">
+      <EmptyState
+        icon={<IconShare />}
+        title={title}
+        actions={<Link to="/dashboard">Go to my documents</Link>}
+      >
+        {children}
+      </EmptyState>
     </div>
   );
 }
