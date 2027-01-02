@@ -320,7 +320,8 @@ describe("the library", () => {
     });
 
     it("counts what the dashboard shows", async () => {
-      const home = async (user: TestUser) => (await api("get", "/documents/home", user)).body;
+      const home = async (user: TestUser) =>
+        (await api("get", "/documents/home", user)).body as Record<string, unknown>;
       expect((await home(ana)).summary).toEqual({
         all: 3,
         mine: 3,
