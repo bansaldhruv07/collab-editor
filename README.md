@@ -86,6 +86,7 @@ npm run dev -w collab-editor                   # terminal 2: app on http://local
 | `server/.env` | `JWT_SECRET` | Signs sign-in tokens. Use a random 48-byte value and never commit it |
 | `server/.env` | `CLIENT_URL` | The one browser origin allowed to call the server |
 | `server/.env` | `PORT`, `NODE_ENV` | Port (default 5000) and mode |
+| `server/.env` | `RATE_LIMIT_API_MAX` | API requests allowed per address in 15 minutes (default 600) |
 | `client/collab-editor/.env` | `VITE_API_URL` | REST base URL, ending in `/api` |
 | `client/collab-editor/.env` | `VITE_SOCKET_URL` | WebSocket server URL |
 

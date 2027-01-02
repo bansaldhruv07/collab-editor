@@ -1,7 +1,9 @@
 const rateLimit = require("express-rate-limit");
+// A page of this app asks for several things, so the default leaves room for ordinary use: 600 is one request every
+// one and a half seconds, kept up for the whole window. Signing in has its own, much smaller, budget.
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: Number(process.env.RATE_LIMIT_API_MAX) || 100,
+  max: Number(process.env.RATE_LIMIT_API_MAX) || 600,
   message: {
     message: "Too many requests from this IP, please try again after 15 minutes",
   },
