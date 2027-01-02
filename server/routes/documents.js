@@ -17,8 +17,7 @@ const {
   VIEWS,
   SORTS,
   listDocuments,
-  librarySummary,
-  recentActivity,
+  libraryHome,
   setStar,
   importStars,
 } = require("../src/library");
@@ -84,17 +83,9 @@ module.exports = (io) => {
     }
   });
 
-  router.get("/summary", protect, async (req, res, next) => {
+  router.get("/home", protect, async (req, res, next) => {
     try {
-      res.json(await librarySummary(req.user._id.toString()));
-    } catch (error) {
-      next(error);
-    }
-  });
-
-  router.get("/activity/recent", protect, async (req, res, next) => {
-    try {
-      res.json({ activity: await recentActivity(req.user._id.toString()) });
+      res.json(await libraryHome(req.user._id.toString()));
     } catch (error) {
       next(error);
     }

@@ -320,7 +320,8 @@ describe("the library", () => {
     });
 
     it("counts what the dashboard shows", async () => {
-      expect((await api("get", "/documents/summary", ana)).body).toEqual({
+      const home = async (user: TestUser) => (await api("get", "/documents/home", user)).body;
+      expect((await home(ana)).summary).toEqual({
         all: 3,
         mine: 3,
         shared: 0,
@@ -328,18 +329,17 @@ describe("the library", () => {
         archived: 0,
         editedToday: 3,
       });
-      expect((await api("get", "/documents/summary", ben)).body).toMatchObject({
-        all: 1,
-        mine: 0,
-        shared: 1,
-        starred: 1,
-      });
+      const bens = await home(ben);
+      expect(bens.summary).toMatchObject({ all: 1, mine: 0, shared: 1, starred: 1 });
+      expect((bens.shared as Listed[]).map((d) => d.title)).toEqual(["First"]);
+      expect((bens.starred as Listed[]).map((d) => d.title)).toEqual(["First"]);
+      expect(bens.recent).toEqual([]);
     });
 
     it("tells recent activity on documents you can open, repeated saves once", async () => {
       await api("put", `/documents/${first}/content`, ana, { content: stored("one") });
       await api("put", `/documents/${first}/content`, ana, { content: stored("two") });
-      const feed = (await api("get", "/documents/activity/recent", ben)).body.activity as {
+      const feed = (await api("get", "/documents/home", ben)).body.activity as {
         documentId: string;
         type: string;
         userName: string;

@@ -352,8 +352,7 @@ describe("roles: owner, editor, viewer", () => {
       const openOnPurpose = new Set([
         "GET /",
         "POST /",
-        "GET /summary",
-        "GET /activity/recent",
+        "GET /home",
         "POST /stars/import",
         "GET /trash",
         "POST /:id/restore",

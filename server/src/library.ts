@@ -121,9 +121,9 @@ function describe(userId: string, marks: Marks, words: string[]) {
   };
 }
 
-export async function listDocuments(userId: string, query: ListQuery) {
+export async function listDocuments(userId: string, query: ListQuery, known?: Marks) {
   const { view, sort, page, limit, search = "", folder } = query;
-  const marks = await marksOf(userId);
+  const marks = known ?? (await marksOf(userId));
   const words = searchWords(search);
   const conditions = viewFilter(userId, view, marks);
   if (folder !== undefined) {
@@ -189,8 +189,7 @@ export async function listDocuments(userId: string, query: ListQuery) {
 }
 
 /** The numbers at the top of the dashboard. */
-export async function librarySummary(userId: string) {
-  const marks = await marksOf(userId);
+async function summaryOf(userId: string, marks: Marks) {
   const count = (...conditions: Filter[]) =>
     LibraryModel.countDocuments({ ...accessibleBy(userId), $and: [{}, ...conditions] });
   const here = notArchivedByMe(userId);
@@ -217,7 +216,7 @@ const FEED_TYPES: Record<string, string> = {
  * What happened lately across the person's documents. A run of saves by one person on one document is one "edited"
  * entry, at the time of the latest.
  */
-export async function recentActivity(userId: string, limit = 10) {
+async function recentActivity(userId: string, limit = 8) {
   const documents = await LibraryModel.find({
     ...accessibleBy(userId),
     $and: [notArchivedByMe(userId)],
@@ -254,6 +253,28 @@ export async function recentActivity(userId: string, limit = 10) {
       return true;
     })
     .slice(0, limit);
+}
+
+/** How many documents each short list on the dashboard shows. */
+const PREVIEW = 4;
+
+/**
+ * Everything the dashboard shows besides the full list, in one request: the counts, the short lists and what happened
+ * lately. One request because the API is rate limited.
+ */
+export async function libraryHome(userId: string) {
+  const marks = await marksOf(userId);
+  const preview = async (view: View) =>
+    (await listDocuments(userId, { view, sort: "updatedAt", page: 1, limit: PREVIEW }, marks))
+      .documents;
+  const [summary, recent, starred, shared, activity] = await Promise.all([
+    summaryOf(userId, marks),
+    preview("recent"),
+    preview("starred"),
+    preview("shared"),
+    recentActivity(userId),
+  ]);
+  return { summary, recent, starred, shared, activity };
 }
 
 /** Creates the person's row for this document if there is none yet. */
