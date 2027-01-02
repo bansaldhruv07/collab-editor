@@ -8,12 +8,18 @@ import { EmptyState } from "./ui/States";
 import { useToast } from "./ui/Toast";
 import { IconChevronDown, IconHistory } from "./Icons";
 import { sanitizeHtml } from "../utils/sanitizeHtml";
+import { toPortableHtml } from "../utils/exportFormats";
 import { diffSegments, summarize, versionText } from "../utils/versionDiff";
 
 /** The rendered preview of a version, or its plain text when none was stored. */
 function previewProps({ htmlContent, content }) {
   const html = sanitizeHtml(htmlContent);
-  if (html) return { dangerouslySetInnerHTML: { __html: html } };
+  if (html) {
+    const box = document.createElement("div");
+    box.innerHTML = html;
+    // The stored HTML is the editor's own markup, where every list is numbered until it is rebuilt.
+    return { dangerouslySetInnerHTML: { __html: toPortableHtml(box) } };
+  }
   const text = versionText(content ?? "");
   return { children: text ? text.slice(0, 500) : <em>No preview available</em> };
 }

@@ -134,4 +134,12 @@ All routes except register and login need `Authorization: Bearer <token>`.
 | `/` | Dashboard | Search |
 | `Ctrl + Shift + F` | Editor | Focus mode |
 | `Ctrl + S` | Editor | Confirm that changes are saved |
-| `Ctrl + B`, `Ctrl + I`, `Ctrl + Z`, `Ctrl + Shift + Z` | Editor | Bold, italic, undo, redo |
+| `Ctrl + B`, `Ctrl + I`, `Ctrl + U`, `Ctrl + Z`, `Ctrl + Shift + Z` | Editor | Bold, italic, underline, undo, redo |
+| `Ctrl + Shift + X`, `Ctrl + E`, `Ctrl + Shift + K` | Editor | Strikethrough, inline code, link |
+| `Ctrl + Alt + 0` to `3` | Editor | Normal text, heading 1 to 3 |
+| `Ctrl + Shift + 7`, `8`, `9` | Editor | Numbered list, bulleted list, checklist |
+| `Ctrl + [`, `Ctrl + ]` | Editor | Decrease or increase indent |
+| `Ctrl + Shift + .`, `Ctrl + Alt + C` | Editor | Quote, code block |
+| `/` | Editor, in the text | Insert a block |
+
+On macOS, `Ctrl` is `Command`.

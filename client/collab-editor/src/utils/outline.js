@@ -11,6 +11,7 @@ export function outlineFromOps(ops) {
   for (const op of ops) {
     if (typeof op.insert !== "string") {
       position += 1; // an embed (image, ...) is one character and no text
+      if (op.insert.divider) start = position; // and a divider is a line of its own, so the next one starts after it
       continue;
     }
     const parts = op.insert.split("\n");

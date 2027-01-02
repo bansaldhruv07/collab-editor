@@ -836,6 +836,8 @@
   top: 14px;
   right: 14px;
   z-index: var(--z-drawer);
+  display: flex;
+  gap: var(--space-2);
 }
 
 /* Editor header. It wraps onto more rows instead of squeezing or hiding the controls. */
@@ -1188,6 +1190,26 @@
 .cv-preview {
   max-height: 100px;
   overflow: hidden;
+}
+.cv-preview p,
+.cv-preview h1,
+.cv-preview h2,
+.cv-preview h3,
+.cv-preview pre {
+  margin: 0;
+}
+.cv-preview ul,
+.cv-preview ol {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+.cv-preview ul.checklist {
+  list-style: none;
+  padding-left: var(--space-1);
+}
+.cv-preview img {
+  max-width: 100%;
+  height: auto;
 }
 .cv-diff {
   max-height: 180px;

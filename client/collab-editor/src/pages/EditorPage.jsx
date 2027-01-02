@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import useLiveDocument from "../hooks/useLiveDocument";
+import { useFullscreen } from "../hooks/useFullscreen";
 import Editor from "../components/Editor";
 import ActivityFeedPanel from "../components/ActivityFeedPanel";
 import CollaboratorAlert from "../components/CollaboratorAlert";
@@ -38,6 +39,7 @@ function EditorPage() {
   const [stats, setStats] = useState({ words: 0, characters: 0, minutes: 0 });
   const [showOutline, setShowOutline] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const fullscreen = useFullscreen(focusMode);
   const [pageWidth, setPageWidth] = useState(() => {
     try {
       return localStorage.getItem("converge.pageWidth") || "normal";
@@ -190,13 +192,16 @@ function EditorPage() {
           <OutlinePanel quill={quill} onClose={() => setShowOutline(false)} />
         )}
         {focusMode && (
-          <Button
-            variant="secondary"
-            className="cv-exit-focus anim-fade"
-            onClick={() => setFocusMode(false)}
-          >
-            Exit focus <span className="cv-kbd">Esc</span>
-          </Button>
+          <div className="cv-exit-focus anim-fade">
+            {fullscreen.supported && (
+              <Button variant="secondary" onClick={fullscreen.toggle}>
+                {fullscreen.active ? "Leave full screen" : "Full screen"}
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => setFocusMode(false)}>
+              Exit focus <span className="cv-kbd">Esc</span>
+            </Button>
+          </div>
         )}
         <StatusBar
           stats={stats}

@@ -1,12 +1,14 @@
+import { toMarkdown, toPlainText, toPortableHtml } from "../utils/exportFormats";
+
 const exportAsText = (title, quill) => {
   if (!quill) return;
-  const text = quill.getText();
+  const text = toPlainText(quill.getContents().ops);
   const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
   downloadBlob(blob, `${sanitizeFilename(title)}.txt`);
 };
 const exportAsHTML = (title, quill) => {
   if (!quill) return;
-  const html = quill.root.innerHTML;
+  const html = toPortableHtml(quill.root);
   const fullHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -40,7 +42,18 @@ const exportAsHTML = (title, quill) => {
       border-radius: 8px;
       overflow-x: auto;
     }
+    pre code { font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
+    :not(pre) > code {
+      font-family: ui-monospace, Consolas, monospace;
+      background: #f3f4f6;
+      padding: 0 4px;
+      border-radius: 4px;
+    }
+    p { margin: 0 0 0.6em; }
     ul, ol { padding-left: 24px; }
+    ul.checklist { list-style: none; padding-left: 4px; }
+    hr { border: 0; border-top: 1px solid #d1d5db; margin: 2em 0; }
+    img { max-width: 100%; height: auto; }
     a { color: #4F46E5; }
   </style>
 </head>
@@ -54,8 +67,7 @@ const exportAsHTML = (title, quill) => {
 };
 const exportAsMarkdown = (title, quill) => {
   if (!quill) return;
-  const delta = quill.getContents();
-  const markdown = deltaToMarkdown(delta, title);
+  const markdown = toMarkdown(quill.getContents().ops, title);
   const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
   downloadBlob(blob, `${sanitizeFilename(title)}.md`);
 };
@@ -70,53 +82,6 @@ const exportAsJSON = (title, quill) => {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   downloadBlob(blob, `${sanitizeFilename(title)}.json`);
 };
-function deltaToMarkdown(delta, title) {
-  let markdown = `# ${title}\n\n`;
-  let currentLine = "";
-  const ops = delta.ops || [];
-  ops.forEach((op) => {
-    if (typeof op.insert === "string") {
-      const text = op.insert;
-      const attrs = op.attributes || {};
-      let formatted = text;
-      if (text !== "\n") {
-        if (attrs.bold && attrs.italic) formatted = `***${text}***`;
-        else if (attrs.bold) formatted = `**${text}**`;
-        else if (attrs.italic) formatted = `*${text}*`;
-        else if (attrs.underline) formatted = `<u>${text}</u>`;
-        else if (attrs.strike) formatted = `~~${text}~~`;
-        else if (attrs.code) formatted = `\`${text}\``;
-        else if (attrs.link) formatted = `[${text}](${attrs.link})`;
-      }
-      if (text.includes("\n")) {
-        const lines = formatted.split("\n");
-        lines.forEach((line, lineIndex) => {
-          if (lineIndex === 0) {
-            currentLine += line;
-          } else {
-            const blockAttrs = op.attributes || {};
-            let lineOutput = currentLine;
-            if (blockAttrs.header === 1) lineOutput = `# ${currentLine}`;
-            else if (blockAttrs.header === 2) lineOutput = `## ${currentLine}`;
-            else if (blockAttrs.header === 3) lineOutput = `### ${currentLine}`;
-            else if (blockAttrs.list === "ordered") lineOutput = `1. ${currentLine}`;
-            else if (blockAttrs.list === "bullet") lineOutput = `- ${currentLine}`;
-            else if (blockAttrs.blockquote) lineOutput = `> ${currentLine}`;
-            else if (blockAttrs["code-block"]) lineOutput = `\`\`\`\n${currentLine}\n\`\`\``;
-            markdown += lineOutput + "\n";
-            currentLine = line;
-          }
-        });
-      } else {
-        currentLine += formatted;
-      }
-    }
-  });
-  if (currentLine) {
-    markdown += currentLine + "\n";
-  }
-  return markdown;
-}
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

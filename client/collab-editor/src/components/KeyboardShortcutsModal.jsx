@@ -1,4 +1,5 @@
 import Dialog from "./ui/Dialog";
+import { EDITOR_SHORTCUTS } from "../editor/shortcuts";
 
 const SHORTCUTS = [
   {
@@ -12,13 +13,17 @@ const SHORTCUTS = [
   {
     category: "In a document",
     items: [
-      { keys: ["Ctrl", "B"], description: "Bold" },
-      { keys: ["Ctrl", "I"], description: "Italic" },
+      { keys: ["/"], description: "Insert a block: heading, list, divider, ..." },
       { keys: ["Ctrl", "Z"], description: "Undo" },
       { keys: ["Ctrl", "Shift", "Z"], description: "Redo" },
       { keys: ["Ctrl", "Shift", "F"], description: "Focus mode" },
       { keys: ["Ctrl", "S"], description: "Nothing to do: changes save by themselves" },
     ],
+  },
+  {
+    category: "Formatting",
+    // The same list the editor binds, so this cannot drift from what the keys do.
+    items: EDITOR_SHORTCUTS.map(({ keys, action }) => ({ keys, description: action })),
   },
 ];
 

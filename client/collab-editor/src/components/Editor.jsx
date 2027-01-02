@@ -1,15 +1,21 @@
-import { useEffect, useRef, forwardRef, useImperativeHandle } from "react";
+import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from "react";
 import Quill from "quill";
 import "quill/dist/quill.snow.css";
 import "../styles/editor.css";
+import "../editor/formats";
+import { insertDivider } from "../editor/commands";
+import { bindShortcuts } from "../editor/shortcuts";
 import { RemoteCursorLayer } from "./remoteCursors";
+import SelectionBar from "./editor/SelectionBar";
+import SlashMenu from "./editor/SlashMenu";
 import { labelToolbar } from "./toolbarLabels";
 import { TOO_LARGE_MESSAGE, isTooLargeToSync } from "../utils/editLimits";
 const TOOLBAR_OPTIONS = [
   [{ header: [1, 2, 3, false] }],
-  ["bold", "italic", "underline", "strike"],
-  [{ list: "ordered" }, { list: "bullet" }],
-  ["blockquote", "code-block"],
+  ["bold", "italic", "underline", "strike", "code"],
+  [{ list: "ordered" }, { list: "bullet" }, { list: "check" }],
+  [{ indent: "-1" }, { indent: "+1" }, { align: [] }],
+  ["blockquote", "code-block", "divider"],
   [{ color: [] }, { background: [] }],
   ["link"],
   ["clean"],
@@ -21,6 +27,7 @@ const Editor = forwardRef(function Editor(
   const editorRef = useRef(null);
   const quillRef = useRef(null);
   const cursorsRef = useRef(null);
+  const [quillInstance, setQuillInstance] = useState(null);
   // Quill's listeners are registered once, so they read the newest handlers from here instead of capturing old ones.
   const handlers = useRef({});
   handlers.current = { onChange, onCursorMove, onSelectionChange, onRejected };
@@ -69,17 +76,29 @@ const Editor = forwardRef(function Editor(
     const quill = new Quill(editorRef.current, {
       theme: "snow",
       modules: {
-        toolbar: TOOLBAR_OPTIONS,
+        toolbar: {
+          container: TOOLBAR_OPTIONS,
+          handlers: {
+            divider() {
+              insertDivider(this.quill);
+            },
+          },
+        },
         // Undo only what THIS person typed. Without `userOnly`, other people's edits (applied as "api" changes) land on
         // the undo stack too, and Ctrl+Z would remove their words. With it, Quill also shifts the stack past every
         // remote edit, so an undo still hits the right place in a document that changed under it.
         history: { userOnly: true, delay: 1000, maxStack: 200 },
       },
-      placeholder: "Start writing...",
+      placeholder: "Write, or type / for blocks",
     });
     quillRef.current = quill;
+    quill.root.setAttribute("role", "textbox");
+    quill.root.setAttribute("aria-multiline", "true");
+    quill.root.setAttribute("aria-label", "Document text");
+    setQuillInstance(quill);
     labelToolbar(quill.getModule("toolbar").container);
     cursorsRef.current = new RemoteCursorLayer(quill);
+    bindShortcuts(quill);
     quill.enable(false); // the sync session enables it once the document has loaded
     quill.on("text-change", (delta, oldDelta, source) => {
       // Every change, ours or remote, moves other people's carets with the text.
@@ -102,6 +121,12 @@ const Editor = forwardRef(function Editor(
   return (
     <div className="document-sheet">
       <div ref={editorRef} style={{ flex: 1, display: "flex", flexDirection: "column" }} />
+      {quillInstance && (
+        <>
+          <SelectionBar quill={quillInstance} />
+          <SlashMenu quill={quillInstance} />
+        </>
+      )}
     </div>
   );
 });
