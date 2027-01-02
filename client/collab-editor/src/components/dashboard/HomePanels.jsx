@@ -8,7 +8,13 @@ const LISTS = [
   { key: "starred", title: "Starred", Icon: IconStar, when: (d) => d.updatedAt },
   { key: "shared", title: "Shared with you", Icon: IconUsers, when: (d) => d.updatedAt },
 ];
-const VERBS = { created: "created", edited: "edited", renamed: "renamed", shared: "shared" };
+const VERBS = {
+  created: "created",
+  edited: "edited",
+  restored: "restored a version of",
+  renamed: "renamed",
+  shared: "shared",
+};
 
 function Panel({ title, Icon, to, children }) {
   const id = `cv-panel-${title.replace(/\s+/g, "-").toLowerCase()}`;

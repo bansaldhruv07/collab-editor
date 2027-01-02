@@ -104,6 +104,8 @@ function currentSession(
 /** Everything that must happen after the engine accepts an edit, whoever made it: tell the room, schedule a save. */
 function afterApplied(io: Server, session: Session, editor: Saver, op: ServerOp): void {
   session.lastEditor = editor;
+  // Edits the server makes itself (a restore, mending a table) are nobody's typing.
+  if (op.clientId !== RESERVED_CLIENT_ID) session.editors.set(editor.userId, editor);
   session.logSeq += 1;
   rememberApplied(session.applied, op.clientId, { userId: editor.userId, seq: op.seq });
   appendOp(session.documentId, {
@@ -130,7 +132,15 @@ function mendTables(io: Server, session: Session, editor: Saver): void {
 /** What to write to the database for this session right now. Produced at save time, so it holds every edit so far. */
 function saveRequest(session: Session): SaveRequest {
   const pending = session.pendingVersion;
+  const editors = [...session.editors.values()];
   return {
+    editors,
+    onSaved: () => {
+      for (const editor of editors) {
+        // Unless they have typed again since: then they are still waiting to be noted.
+        if (session.editors.get(editor.userId) === editor) session.editors.delete(editor.userId);
+      }
+    },
     documentId: session.documentId,
     content: JSON.stringify(session.doc.snapshot().content),
     htmlContent: session.html,
@@ -248,6 +258,8 @@ export async function applyServerEdit(
       ...(options.forceVersion ? { force: true } : {}),
     };
     if (options.html !== undefined) session.html = options.html;
+    // A save through the API is this person's edit; a restore is recorded as a restore instead.
+    if (change.ops.length > 0 && !options.skipVersion) session.editors.set(editor.userId, editor);
     if (change.ops.length > 0) {
       const failure = applyInPieces(io, session, editor, change);
       if (failure) return { status: "failed", reason: failure };

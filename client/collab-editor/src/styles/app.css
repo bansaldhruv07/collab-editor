@@ -825,9 +825,8 @@
   .has-panel .editor-workspace {
     margin-right: var(--panel-width);
   }
-  /* Keep the floating bars centred on the page, not under the panel. */
-  .has-panel .cv-statusbar,
-  .has-panel .cv-locks {
+  /* Keep the floating bar centred on the page, not under the panel. */
+  .has-panel .cv-statusbar {
     left: calc((100% - var(--panel-width)) / 2);
   }
 }
@@ -1358,35 +1357,6 @@
 .cv-joinalert small {
   font-size: var(--text-xs);
   color: var(--text-muted);
-}
-.cv-locks {
-  position: fixed;
-  left: 50%;
-  bottom: 62px;
-  z-index: var(--z-header);
-  display: grid;
-  gap: var(--space-2);
-  translate: -50% 0;
-  pointer-events: none;
-}
-.cv-lock {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-color);
-  border-left-width: 3px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
-  box-shadow: var(--shadow-md);
-  font-size: var(--text-sm);
-  animation: rise var(--dur-med) var(--ease-out) both;
-}
-.cv-dot {
-  flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
 }
 .cv-typing {
   display: inline-flex;

@@ -4,7 +4,12 @@ const Document = require("../models/Document");
 const Version = require("../models/Version");
 const { protect } = require("../middleware/auth");
 const User = require("../models/User");
-const { logActivity } = require("../utils/activityLogger");
+const {
+  logActivity,
+  recordActivity,
+  announceActivity,
+  quietFeed,
+} = require("../utils/activityLogger");
 const { createNotification } = require("../utils/notificationHelper");
 const { evictUser, evictEveryone, updateLiveRole } = require("../src/socket");
 const { applyServerEdit, readLiveContent } = require("../src/sync/events");
@@ -263,6 +268,7 @@ module.exports = (io) => {
       document.title = title;
       await logActivity(document, "title_changed", req.user, { newTitle: title });
       await document.save();
+      announceActivity(io, document._id);
       res.json(document);
     } catch (error) {
       next(error);
@@ -345,6 +351,7 @@ module.exports = (io) => {
         savedAt: new Date(),
         label,
       });
+      await recordActivity(io, req.params.id, "version_named", req.user, { label });
       res.status(201).json({ _id: version._id, label: version.label, savedAt: version.savedAt });
     } catch (error) {
       next(error);
@@ -428,6 +435,7 @@ module.exports = (io) => {
         label: `Before restore to ${new Date(version.savedAt).toLocaleString()}`,
       });
       await Document.updateOne({ _id: document._id }, { lastEditedBy: req.user._id });
+      await recordActivity(io, document._id, "version_restored", req.user);
       await recordAudit(document._id, req.user, "version.restored", {
         detail: { versionId: version._id.toString(), versionSavedAt: version.savedAt },
       });
@@ -547,6 +555,7 @@ module.exports = (io) => {
         collaboratorName: userToAdd.name || email,
       });
       await document.save();
+      announceActivity(io, document._id);
       await recordAudit(document._id, req.user, "collaborator.added", {
         target: userToAdd,
         detail: { role },
@@ -595,6 +604,10 @@ module.exports = (io) => {
         (role === "editor" ? document.collaborators : document.viewers).push(id);
         await document.save();
         const target = await User.findById(userId).select("name");
+        await recordActivity(io, document._id, "collaborator_role_changed", req.user, {
+          collaboratorName: target?.name,
+          role,
+        });
         await recordAudit(document._id, req.user, "collaborator.role-changed", {
           target: target || { _id: userId },
           detail: { from: current, to: role },
@@ -621,6 +634,9 @@ module.exports = (io) => {
       await document.save();
       if (had && had !== "owner") {
         const target = await User.findById(userId).select("name");
+        await recordActivity(io, document._id, "collaborator_removed", req.user, {
+          collaboratorName: target?.name,
+        });
         await recordAudit(document._id, req.user, "collaborator.removed", {
           target: target || { _id: userId },
           detail: { role: had },
@@ -667,8 +683,7 @@ module.exports = (io) => {
       const opened = await openDocument(req, res, "read");
       if (!opened) return;
       const document = await opened.document.populate("activity.user", "name email");
-      const activityFeed = document.activity.sort((a, b) => b.timestamp - a.timestamp);
-      res.json({ activity: activityFeed.slice(0, 50) });
+      res.json({ activity: quietFeed(document.activity).slice(0, 50) });
     } catch (error) {
       next(error);
     }

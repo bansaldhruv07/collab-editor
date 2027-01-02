@@ -1,5 +1,5 @@
 import type { Server } from "socket.io";
-import { logActivity } from "../utils/activityLogger.js";
+import { announceActivity, noteEditing } from "../utils/activityLogger.js";
 import { DocumentModel } from "./models.js";
 import { compact, flushAllLogs } from "./oplog.js";
 import { plainTextOf } from "./plainText.js";
@@ -26,6 +26,10 @@ export interface SaveRequest {
   skipVersion?: boolean | undefined;
   /** Add a version even if one was made recently (an explicit save, as opposed to typing). */
   forceVersion?: boolean | undefined;
+  /** Everyone whose editing this content holds for the first time, for the activity feed. */
+  editors?: Saver[] | undefined;
+  /** Called once the content is in the database. */
+  onSaved?: (() => void) | undefined;
 }
 
 export interface Saver {
@@ -167,14 +171,17 @@ export async function persistDocument(
   if (request.seq !== undefined) doc.snapshotSeq = request.seq;
   if (request.appliedSeqs !== undefined) doc.appliedSeqs = request.appliedSeqs;
   doc.lastEditedBy = saver.userId;
-  const wordCount = request.content.split(/\s+/).filter(Boolean).length;
-  await logActivity(doc, "document_saved", { _id: saver.userId, name: saver.name }, { wordCount });
+  let news = false;
+  for (const editor of request.editors ?? []) {
+    news = noteEditing(doc, { _id: editor.userId, name: editor.name }) || news;
+  }
   await doc.save();
+  request.onSaved?.();
   // The snapshot now contains these edits, so the log no longer needs them. Failing to delete them is harmless.
   if (request.seq !== undefined) await compact(request.documentId, request.seq).catch(logFailure);
   io.to(request.documentId).emit("document-saved", {
     savedAt: doc.updatedAt,
     savedBy: saver.name,
   });
-  io.to(request.documentId).emit("activity-update", { documentId: request.documentId });
+  if (news) announceActivity(io, request.documentId);
 }

@@ -11,7 +11,6 @@ import DocumentStats from "../components/DocumentStats";
 import ExportModal from "../components/ExportModal";
 import OutlinePanel from "../components/OutlinePanel";
 import ProgressBar from "../components/ProgressBar";
-import SectionLockWarning from "../components/SectionLockWarning";
 import ShareModal from "../components/ShareModal";
 import StatusBar from "../components/StatusBar";
 import VersionHistoryPanel from "../components/VersionHistoryPanel";
@@ -218,7 +217,6 @@ function EditorPage() {
           peers={activeUsers.filter((u) => u.userId !== user?._id).length}
           typing={live.typingUsers}
         />
-        <SectionLockWarning locks={live.sectionLocks} />
         <CollaboratorAlert alerts={live.collabAlerts} onDismiss={live.dismissAlert} />
 
         {panel && (

@@ -209,6 +209,8 @@ async function summaryOf(userId: string, marks: Marks) {
 const FEED_TYPES: Record<string, string> = {
   document_created: "created",
   document_saved: "edited",
+  document_edited: "edited",
+  version_restored: "restored",
   title_changed: "renamed",
   collaborator_added: "shared",
 };

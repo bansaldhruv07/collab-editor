@@ -173,21 +173,12 @@ function registerAwarenessEvents(socket: Socket): void {
   guarded(socket, "selection-change", schemas.rangeEventSchema, "member", (p) => {
     socket.to(p.documentId).emit("remote-selection", { ...me(), range: p.range });
   });
-  // Typing indicators and section markers say "I am editing"; a viewer is not, and must not be able to claim a section.
+  // Typing indicators say "I am editing"; a viewer is not.
   guarded(socket, "typing-start", schemas.documentOnlySchema, "writer", ({ documentId }) => {
     socket.to(documentId).emit("user-typing", me());
   });
   guarded(socket, "typing-stop", schemas.documentOnlySchema, "writer", ({ documentId }) => {
     socket.to(documentId).emit("user-stopped-typing", { userId: me().userId });
-  });
-  guarded(socket, "section-focus", schemas.sectionFocusSchema, "writer", (p) => {
-    const lineText = p.lineText?.slice(0, 50);
-    socket.to(p.documentId).emit("section-locked", { ...me(), lineIndex: p.lineIndex, lineText });
-  });
-  guarded(socket, "section-blur", schemas.sectionBlurSchema, "writer", (p) => {
-    socket
-      .to(p.documentId)
-      .emit("section-unlocked", { userId: me().userId, lineIndex: p.lineIndex });
   });
 }
 

@@ -68,7 +68,6 @@ export default function useLiveDocument(id, editorRef) {
   const canEditRef = useRef(false);
   canEditRef.current = canEdit;
   const [activeUsers, setActiveUsers] = useState([]);
-  const [sectionLocks, setSectionLocks] = useState([]);
   const [typingUsers, setTypingUsers] = useState([]);
   const [collabAlerts, setCollabAlerts] = useState([]);
   const previousUsersRef = useRef([]);
@@ -241,19 +240,6 @@ export default function useLiveDocument(id, editorRef) {
     socket.on("version-restored", ({ restoredBy }) => {
       addToast(`Document restored by ${restoredBy}`, "info");
     });
-    socket.on("activity-update", () => {});
-    socket.on("section-locked", ({ userId, name, color, lineIndex, lineText }) => {
-      setSectionLocks((prev) => {
-        const filtered = prev.filter((l) => l.userId !== userId);
-        return [...filtered, { userId, name, color, lineIndex, lineText }];
-      });
-      setTimeout(() => {
-        setSectionLocks((prev) => prev.filter((l) => l.userId !== userId));
-      }, 5000);
-    });
-    socket.on("section-unlocked", ({ userId }) => {
-      setSectionLocks((prev) => prev.filter((l) => l.userId !== userId));
-    });
     return () => {
       session.stop();
       sessionRef.current = null;
@@ -267,9 +253,6 @@ export default function useLiveDocument(id, editorRef) {
       socket.off("version-restored");
       socket.off("doc-error");
       socket.off("role-changed");
-      socket.off("activity-update");
-      socket.off("section-locked");
-      socket.off("section-unlocked");
       if (typingTimerRef.current) {
         clearTimeout(typingTimerRef.current);
       }
@@ -383,7 +366,6 @@ export default function useLiveDocument(id, editorRef) {
     discardUnsent,
     activeUsers,
     typingUsers,
-    sectionLocks,
     collabAlerts,
     dismissAlert: handleAlertDismiss,
     onChange: handleChange,

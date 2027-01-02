@@ -7,6 +7,7 @@ const { redeemLimiter, sharingLimiter } = require("../middleware/rateLimiter");
 const { roleFor, strongerRole } = require("../src/access");
 const { openDocument } = require("../utils/openDocument");
 const { updateLiveRole } = require("../src/socket");
+const { recordActivity } = require("../utils/activityLogger");
 const {
   newToken,
   hashToken,
@@ -177,6 +178,9 @@ module.exports = (io) => {
         );
       } else {
         await Document.updateOne({ _id: document._id }, { $addToSet: { viewers: req.user._id } });
+      }
+      if (current === null) {
+        await recordActivity(io, document._id, "joined_by_link", req.user);
       }
       await recordAudit(document._id, req.user, "share-link.redeemed", {
         detail: { linkId: link._id.toString(), role: link.role, previousRole: current },

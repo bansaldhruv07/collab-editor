@@ -11,16 +11,6 @@ const forDocument = { documentId: documentIdSchema };
 
 export const documentOnlySchema = z.object(forDocument);
 export const rangeEventSchema = z.object({ ...forDocument, range: rangeSchema });
-export const sectionFocusSchema = z.object({
-  ...forDocument,
-  lineIndex: z.number().int().min(0),
-  lineText: z.string().max(500).optional(),
-});
-export const sectionBlurSchema = z.object({
-  ...forDocument,
-  lineIndex: z.number().int().min(0),
-});
-
 const sessionIdSchema = z.string().min(1).max(64);
 
 // `op` is deliberately unknown here: the sync engine validates it in depth (shape, limits, fit).

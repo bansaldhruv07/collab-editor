@@ -427,7 +427,7 @@ describe("roles: owner, editor, viewer", () => {
       expect((await snapshot(id)).content).not.toContain("VIEWER");
     });
 
-    it("cannot announce typing or claim a section, but its cursor is shown", async () => {
+    it("cannot announce typing, but its cursor is shown", async () => {
       const id = await newDoc();
       await invite(id, editor, "editor");
       await invite(id, viewer, "viewer");
@@ -439,13 +439,9 @@ describe("roles: owner, editor, viewer", () => {
       watcher.socket.emit("cursor-move", { documentId: id, range });
       expect(await cursor).toMatchObject({ userId: viewer.id });
 
-      const quiet = [
-        expectNoEvent(other.socket, "user-typing"),
-        expectNoEvent(other.socket, "section-locked"),
-      ];
+      const quiet = expectNoEvent(other.socket, "user-typing");
       watcher.socket.emit("typing-start", { documentId: id });
-      watcher.socket.emit("section-focus", { documentId: id, lineIndex: 0 });
-      await Promise.all(quiet);
+      await quiet;
     });
 
     it("cannot announce a restore", async () => {

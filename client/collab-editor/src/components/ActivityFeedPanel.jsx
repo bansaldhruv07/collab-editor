@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import documentService from "../services/documentService";
+import { useSocket } from "../context/SocketContext";
 import Button from "./ui/Button";
 import { ListSkeleton } from "./ui/Skeleton";
 import { EmptyState, ErrorState } from "./ui/States";
@@ -17,11 +18,15 @@ import {
 const ACTIVITY_LABELS = {
   document_created: "created this document",
   document_edited: "edited the document",
-  document_saved: "saved the document",
+  document_saved: "edited the document",
   title_changed: (meta) => `renamed to "${meta?.newTitle}"`,
   collaborator_added: (meta) => `added ${meta?.collaboratorName} as collaborator`,
   collaborator_removed: (meta) => `removed ${meta?.collaboratorName}`,
   version_restored: "restored a previous version",
+  version_named: (meta) => `saved a version called "${meta?.label}"`,
+  collaborator_role_changed: (meta) =>
+    `made ${meta?.collaboratorName ?? "someone"} ${meta?.role === "viewer" ? "a viewer" : "an editor"}`,
+  joined_by_link: "joined with a share link",
   document_viewed: "viewed the document",
 };
 const ACTIVITY_ICONS = {
@@ -32,6 +37,9 @@ const ACTIVITY_ICONS = {
   collaborator_added: IconUserPlus,
   collaborator_removed: IconUserMinus,
   version_restored: IconHistory,
+  version_named: IconHistory,
+  collaborator_role_changed: IconUserPlus,
+  joined_by_link: IconUserPlus,
   document_viewed: IconEye,
 };
 
@@ -53,6 +61,7 @@ function ActivityFeedPanel({ documentId }) {
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { socket } = useSocket();
 
   const fetchActivity = useCallback(async () => {
     try {
@@ -70,6 +79,23 @@ function ActivityFeedPanel({ documentId }) {
   useEffect(() => {
     fetchActivity();
   }, [fetchActivity]);
+
+  // New entries appear while the panel is open, without the loading state of a first read.
+  useEffect(() => {
+    if (!socket) return undefined;
+    const refresh = async (message) => {
+      if (message?.documentId !== documentId) return;
+      try {
+        const data = await documentService.getActivity(documentId);
+        setActivities(data.activity);
+        setError("");
+      } catch {
+        // what is on screen stays; Refresh is there
+      }
+    };
+    socket.on("activity-update", refresh);
+    return () => socket.off("activity-update", refresh);
+  }, [socket, documentId]);
 
   const days = activities.reduce((groups, activity) => {
     const date = new Date(activity.timestamp).toLocaleDateString("en-US", {

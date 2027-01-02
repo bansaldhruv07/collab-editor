@@ -37,6 +37,8 @@ export interface Session {
   savedRevision: number;
   /** The last edit applied for each recent client id, least recently active first. Saved with the document. */
   applied: Map<string, AppliedSeq>;
+  /** Who has changed the text since it was last saved, by user id. */
+  editors: Map<string, Saver>;
 }
 
 export interface AppliedSeq {
@@ -250,6 +252,7 @@ export class SessionStore {
       firstSeq: logSeq,
       savedRevision: 0,
       applied,
+      editors: new Map(),
     };
     this.#loaded.set(documentId, session);
     return session;
