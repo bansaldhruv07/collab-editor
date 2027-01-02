@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { makeDocument, makeUser, openEditor } from "./helpers";
+import { API, makeDocument, makeUser, openEditor } from "./helpers";
 
 const editor = (page: Page) => page.locator(".ql-editor");
 /** Puts the caret at the end of the document. */
@@ -87,4 +88,70 @@ test("the selection bar formats the selected words and focus mode offers full sc
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
   await page.getByRole("button", { name: "Exit focus" }).click();
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+});
+
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAMgAAABkCAIAAABM5OhcAAAA4UlEQVR42u3SQQ0AAAjEsNOBbT4IwAIvmtTAklgqCUwMJsbEYGIwMZgYTIyJwcRgYjAxmBgTg4nBxGBiMDEmBhODicHEYGJMDCYGE4OJwcSYGEwMJgYTg4kxMZgYTAwmBhNjYjAxmBhMDCbGxGBiMDGYGEyMicHEYGIwMZgYE4OJwcRgYjAxJgYTg4nBxGBiTAwmBhODicHEmBhMDCYGE4OJMTGYGEwMJgYTY2IwMZgYTAwmxsRgYjAxmBhMjInBxGBiMDGYGBODicHEYGIwMSYGE4OJwcRgYkwMJoZuDH2RAXwYtiKaAAAAAElFTkSuQmCC",
+  "base64",
+);
+
+test("images are uploaded, resized, described, pasted, and hidden from everyone else", async ({
+  browser,
+  request,
+}) => {
+  const ana = await makeUser(request, "Ana");
+  const ben = await makeUser(request, "Ben");
+  const id = await makeDocument(request, ana, [ben], "Pictures");
+  const a = await openEditor(browser, ana, id);
+  const b = await openEditor(browser, ben, id);
+  await toEnd(a);
+  await a.keyboard.press("Enter");
+
+  const chooser = a.waitForEvent("filechooser");
+  await a.getByRole("button", { name: "Image", exact: true }).click();
+  await (await chooser).setFiles({ name: "chart.png", mimeType: "image/png", buffer: PNG });
+
+  // Ben's browser fetches it with Ben's sign-in and really draws it.
+  const theirs = editor(b).locator("img[data-asset]");
+  await expect(theirs).toHaveAttribute("src", /^blob:/);
+  await expect.poll(() => theirs.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(200);
+  const assetId = (await theirs.getAttribute("data-asset")) ?? "";
+
+  await editor(a).locator("img").click();
+  const panel = a.getByRole("group", { name: "Image settings" });
+  await panel.getByRole("button", { name: "Small" }).click();
+  await expect(theirs).toHaveAttribute("width", "25%");
+  await panel.getByLabel("Alternative text").fill("Sales chart");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await expect(theirs).toHaveAttribute("alt", "Sales chart");
+
+  // A picture from the clipboard is uploaded too, not written into the document as data.
+  await toEnd(a);
+  await editor(a).evaluate((root, base64) => {
+    const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+    const data = new DataTransfer();
+    data.items.add(new File([bytes], "paste.png", { type: "image/png" }));
+    root.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
+  }, PNG.toString("base64"));
+  await expect(theirs).toHaveCount(2);
+
+  // It is still there after a reload.
+  await b.reload();
+  await expect(editor(b).locator('img[data-asset][src^="blob:"]')).toHaveCount(2);
+
+  const outsider = await makeUser(request, "Oz");
+  const refused = await request.get(`${API}/assets/${assetId}`, {
+    headers: { Authorization: `Bearer ${outsider.token}` },
+  });
+  expect(refused.status()).toBe(404);
+  expect((await request.get(`${API}/assets/${assetId}`)).status()).toBe(401);
+
+  // The exported page carries the pictures inside it.
+  await a.getByRole("button", { name: "Export" }).click();
+  const download = a.waitForEvent("download");
+  await a.getByRole("dialog").getByText("HTML", { exact: true }).click();
+  await a.getByRole("button", { name: "Download .html" }).click();
+  const html = readFileSync(await (await download).path(), "utf8");
+  expect(html.match(/src="data:image\/png;base64,/g)).toHaveLength(2);
+  expect(html).toContain('alt="Sales chart"');
 });

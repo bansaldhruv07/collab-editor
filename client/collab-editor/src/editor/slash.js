@@ -1,5 +1,6 @@
 // The "/" menu: when it is open, what it offers, and what choosing does.
 import { insertDivider } from "./commands";
+import { chooseImages } from "./images";
 
 const line = (formats) => (quill) => {
   const { index } = quill.getSelection(true);
@@ -37,6 +38,7 @@ export const BLOCKS = [
     keywords: "horizontal rule line separator",
     run: insertDivider,
   },
+  { id: "image", label: "Image", keywords: "picture photo upload", run: chooseImages },
 ];
 
 /**

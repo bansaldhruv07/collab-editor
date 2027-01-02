@@ -1,5 +1,6 @@
 import { createContext, useState, useContext, useEffect } from "react";
 import authService from "../services/authService";
+import { forgetImages } from "../services/assetService";
 const AuthContext = createContext();
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -35,6 +36,7 @@ export function AuthProvider({ children }) {
   };
   const logout = () => {
     authService.logout();
+    forgetImages();
     setUser(null);
   };
   return (

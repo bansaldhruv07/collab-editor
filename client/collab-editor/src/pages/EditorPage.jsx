@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import useLiveDocument from "../hooks/useLiveDocument";
 import { useFullscreen } from "../hooks/useFullscreen";
+import { linkImage, uploadImage } from "../services/assetService";
 import Editor from "../components/Editor";
 import ActivityFeedPanel from "../components/ActivityFeedPanel";
 import CollaboratorAlert from "../components/CollaboratorAlert";
@@ -185,6 +186,10 @@ function EditorPage() {
             onCursorMove={live.onCursorMove}
             onSelectionChange={live.onSelectionChange}
             onRejected={live.onRejected}
+            images={{
+              upload: (file) => uploadImage(id, file),
+              link: (assetId) => linkImage(id, assetId),
+            }}
           />
         </div>
 

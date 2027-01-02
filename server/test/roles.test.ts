@@ -47,6 +47,7 @@ describe("roles: owner, editor, viewer", () => {
   let docId: string;
   let versionId: string;
   let linkId: string;
+  const assetId = "0123456789abcdef01234567";
   const open: Socket[] = [];
 
   const api = (method: Method, path: string, user: TestUser | null, body?: object) => {
@@ -248,6 +249,18 @@ describe("roles: owner, editor, viewer", () => {
         refused: ["outsider"],
       },
       {
+        name: "add an image",
+        method: "post",
+        path: () => `/documents/${docId}/assets`,
+        refused: ["viewer", "outsider"],
+      },
+      {
+        name: "show someone else's image in it",
+        method: "put",
+        path: () => `/documents/${docId}/assets/${assetId}`,
+        refused: ["viewer", "outsider"],
+      },
+      {
         name: "read the document",
         method: "get",
         path: () => `/documents/${docId}`,
@@ -327,6 +340,10 @@ describe("roles: owner, editor, viewer", () => {
         [loadServerModule("../routes/documents.js") as Factory, ""],
         [loadServerModule("../routes/shareLinks.js") as Factory, "/documents"],
       ];
+      // A plain router, not a factory. GET /assets/:assetId is covered in assets.test.ts: it belongs to no one route's
+      // document, and answers "not found" rather than "forbidden".
+      const assets = loadServerModule("../routes/assets.js") as { stack: Layer[] };
+      mounted.push([() => assets, "/documents"]);
       const strip = (path: string, prefix: string): string =>
         path.startsWith(prefix) ? path.slice(prefix.length) : path;
       const routes = mounted.flatMap(([factory, prefix]) =>
@@ -344,6 +361,7 @@ describe("roles: owner, editor, viewer", () => {
           .replace(new RegExp(docId, "g"), ":id")
           .replace(new RegExp(versionId, "g"), ":versionId")
           .replace(new RegExp(linkId, "g"), ":linkId")
+          .replace(new RegExp(assetId, "g"), ":assetId")
           .replace(new RegExp(viewer.id, "g"), ":userId")
           .replace(new RegExp(editor.id, "g"), ":userId")}`;
       const tested = new Set(attempts.map((a) => shape(a.method, a.path())));
@@ -358,6 +376,7 @@ describe("roles: owner, editor, viewer", () => {
         "POST /:id/restore",
         "DELETE /:id/permanent",
         "POST /share-links/redeem",
+        "GET /assets/:assetId",
       ]);
       const uncovered = routes.filter((r) => !tested.has(r) && !openOnPurpose.has(r));
       expect(uncovered).toEqual([]);

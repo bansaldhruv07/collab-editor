@@ -9,6 +9,7 @@ import { useToast } from "./ui/Toast";
 import { IconChevronDown, IconHistory } from "./Icons";
 import { sanitizeHtml } from "../utils/sanitizeHtml";
 import { toPortableHtml } from "../utils/exportFormats";
+import { showAssetsIn } from "../editor/showAsset";
 import { diffSegments, summarize, versionText } from "../utils/versionDiff";
 
 /** The rendered preview of a version, or its plain text when none was stored. */
@@ -223,7 +224,11 @@ function VersionHistoryPanel({
                   ) : (
                     <>
                       <p className="cv-label">Preview</p>
-                      <div className="cv-preview" {...previewProps(previewVersion)} />
+                      <div
+                        className="cv-preview"
+                        ref={showAssetsIn}
+                        {...previewProps(previewVersion)}
+                      />
                       <Button
                         variant="secondary"
                         size="sm"

@@ -17,6 +17,7 @@ const BUTTONS = [
   [".ql-code-block", "Code block", "codeBlock"],
   [".ql-divider", "Divider", null],
   [".ql-link", "Link", "link"],
+  [".ql-image", "Image", null],
   [".ql-clean", "Clear formatting", null],
 ];
 

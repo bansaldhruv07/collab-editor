@@ -26,6 +26,8 @@ function SelectionBar({ quill }) {
     const place = () => {
       const range = quill.hasFocus() ? quill.getSelection() : null;
       if (pressing || !range?.length || !quill.isEnabled()) return setBar(null);
+      // Nothing to format in a selection that is only a picture or a divider (a picture has its own panel).
+      if (!quill.getText(range.index, range.length).trim()) return setBar(null);
       const bounds = quill.getBounds(range.index, range.length);
       if (!bounds) return setBar(null);
       const middle = bounds.left + bounds.width / 2 - BAR_WIDTH / 2;

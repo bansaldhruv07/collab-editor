@@ -14,10 +14,10 @@ function SlashMenu({ quill }) {
   const [active, setActive] = useState(0);
   const items = menu ? matchBlocks(menu.query) : [];
   const current = Math.min(active, Math.max(0, items.length - 1));
-  // The key listener is added once; it reads what is on screen from here.
-  const shown = useRef({ menu: null, items: [], current: 0 });
+  // The key listener is added once; it reads which option the arrows are on from here.
+  const shown = useRef({ active: 0 });
   useLayoutEffect(() => {
-    shown.current = { menu, items, current };
+    shown.current = { active: current };
   });
   const start = useRef(null);
 
@@ -27,9 +27,7 @@ function SlashMenu({ quill }) {
   }, []);
 
   const choose = useCallback(
-    (block) => {
-      const at = shown.current.menu;
-      if (!at) return;
+    (block, at) => {
       close();
       chooseBlock(quill, block, at.start, at.query);
     },
@@ -38,8 +36,9 @@ function SlashMenu({ quill }) {
 
   useEffect(() => {
     let timer = 0;
-    const update = () => {
-      if (start.current === null) return;
+    /** What is typed after the slash, as the editor has it now; null (and closed) if it is no longer a command. */
+    const read = () => {
+      if (start.current === null) return null;
       const range = quill.getSelection();
       const from = start.current;
       if (!range || range.length || range.index <= from || quill.getFormat(range)["code-block"]) {
@@ -47,17 +46,21 @@ function SlashMenu({ quill }) {
       }
       const [line] = quill.getLine(from);
       const lineStart = line ? quill.getIndex(line) : from;
-      const typed = quill.getText(lineStart, range.index - lineStart);
-      const query = slashQuery(typed);
+      const query = slashQuery(quill.getText(lineStart, range.index - lineStart));
       // It must still be the same slash that was typed, and something must still match.
       if (query === null || range.index - query.length - 1 !== from) return close();
-      if (matchBlocks(query).length === 0) return close();
-      const bounds = quill.getBounds(from);
+      const list = matchBlocks(query);
+      return list.length ? { start: from, query, list } : close();
+    };
+    const update = () => {
+      const found = read();
+      if (!found) return;
+      const bounds = quill.getBounds(found.start);
       const screenY = quill.container.getBoundingClientRect().top + (bounds?.bottom ?? 0);
       const above = screenY + MENU_HEIGHT > window.innerHeight;
       setMenu({
-        start: from,
-        query,
+        start: found.start,
+        query: found.query,
         left: Math.max(
           8,
           Math.min(bounds?.left ?? 0, quill.container.clientWidth - MENU_WIDTH - 8),
@@ -65,7 +68,6 @@ function SlashMenu({ quill }) {
         top: above ? (bounds?.top ?? 0) - 6 : (bounds?.bottom ?? 0) + 6,
         above,
       });
-      return undefined;
     };
     const onText = (delta, old, source) => {
       if (source !== "user") return;
@@ -80,13 +82,16 @@ function SlashMenu({ quill }) {
       timer = window.setTimeout(update, 0);
     };
     const onKey = (event) => {
-      const { menu: open, items: list, current: index } = shown.current;
-      if (!open || list.length === 0) return;
-      if (event.key === "ArrowDown") setActive((index + 1) % list.length);
-      else if (event.key === "ArrowUp") setActive((index - 1 + list.length) % list.length);
-      else if (event.key === "Enter" || event.key === "Tab") choose(list[index]);
+      if (!["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"].includes(event.key)) return;
+      // Read afresh: a quick Enter can arrive before the menu has been drawn for the last letter.
+      const found = read();
+      if (!found) return;
+      const index = Math.min(shown.current.active, found.list.length - 1);
+      const size = found.list.length;
+      if (event.key === "ArrowDown") setActive((index + 1) % size);
+      else if (event.key === "ArrowUp") setActive((index - 1 + size) % size);
       else if (event.key === "Escape") close();
-      else return;
+      else choose(found.list[index], found);
       // Captured on the way down, so the editor never sees the key.
       event.preventDefault();
       event.stopPropagation();
@@ -140,7 +145,7 @@ function SlashMenu({ quill }) {
           aria-selected={i === current}
           onMouseDown={(event) => {
             event.preventDefault();
-            choose(block);
+            choose(block, menu);
           }}
           onMouseMove={() => setActive(i)}
         >

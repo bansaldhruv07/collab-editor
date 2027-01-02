@@ -1,4 +1,13 @@
 import { toMarkdown, toPlainText, toPortableHtml } from "../utils/exportFormats";
+import { assetIds, withImageSources } from "../editor/assetRefs";
+import { assetDataUrl } from "./assetService";
+
+/** The stored pictures of a document written out in full, so the file works without this app. */
+async function imageSources(ops) {
+  const ids = assetIds(ops);
+  const urls = await Promise.all(ids.map((id) => assetDataUrl(id).catch(() => "")));
+  return new Map(ids.map((id, i) => [id, urls[i]]));
+}
 
 const exportAsText = (title, quill) => {
   if (!quill) return;
@@ -6,9 +15,10 @@ const exportAsText = (title, quill) => {
   const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
   downloadBlob(blob, `${sanitizeFilename(title)}.txt`);
 };
-const exportAsHTML = (title, quill) => {
+const exportAsHTML = async (title, quill) => {
   if (!quill) return;
-  const html = toPortableHtml(quill.root);
+  const sources = await imageSources(quill.getContents().ops);
+  const html = toPortableHtml(quill.root, sources);
   const fullHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -65,17 +75,19 @@ const exportAsHTML = (title, quill) => {
   const blob = new Blob([fullHtml], { type: "text/html;charset=utf-8" });
   downloadBlob(blob, `${sanitizeFilename(title)}.html`);
 };
-const exportAsMarkdown = (title, quill) => {
+const exportAsMarkdown = async (title, quill) => {
   if (!quill) return;
-  const markdown = toMarkdown(quill.getContents().ops, title);
+  const { ops } = quill.getContents();
+  const markdown = toMarkdown(withImageSources(ops, await imageSources(ops)), title);
   const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
   downloadBlob(blob, `${sanitizeFilename(title)}.md`);
 };
-const exportAsJSON = (title, quill) => {
+const exportAsJSON = async (title, quill) => {
   if (!quill) return;
+  const { ops } = quill.getContents();
   const data = {
     title,
-    content: quill.getContents(),
+    content: { ops: withImageSources(ops, await imageSources(ops)) },
     exportedAt: new Date().toISOString(),
     format: "quill-delta-v1",
   };

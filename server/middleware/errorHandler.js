@@ -8,6 +8,11 @@ const errorHandler = (err, req, res, _next) => {
   if (err.name === "LibraryError") {
     statusCode = err.status;
   }
+  // A request bigger than its route takes (an image over the limit, say)
+  if (err.type === "entity.too.large") {
+    statusCode = 413;
+    message = "That is too large to upload";
+  }
   if (err.name === "CastError") {
     statusCode = 400;
     message = "Invalid ID format";

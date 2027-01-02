@@ -24,6 +24,7 @@ const {
 const DocumentState = require("../models/DocumentState");
 const { recordAudit } = require("../utils/audit");
 const { purgeDocumentData } = require("../utils/purgeDocumentData");
+const { shareImagesWithCopy } = require("../src/assets");
 const AuditLog = require("../models/AuditLog");
 const { sharingLimiter } = require("../middleware/rateLimiter");
 
@@ -142,6 +143,7 @@ module.exports = (io) => {
         originalTitle: original.title,
       });
       await duplicate.save();
+      await shareImagesWithCopy(original._id, duplicate._id, live.content);
 
       res.status(201).json(duplicate);
     } catch (error) {

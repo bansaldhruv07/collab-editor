@@ -47,16 +47,16 @@ function ExportModal({ title, quill, onClose }) {
       setExporting(true);
       switch (selected) {
         case "text":
-          exportService.exportAsText(title, quill);
+          await exportService.exportAsText(title, quill);
           break;
         case "markdown":
-          exportService.exportAsMarkdown(title, quill);
+          await exportService.exportAsMarkdown(title, quill);
           break;
         case "html":
-          exportService.exportAsHTML(title, quill);
+          await exportService.exportAsHTML(title, quill);
           break;
         case "json":
-          exportService.exportAsJSON(title, quill);
+          await exportService.exportAsJSON(title, quill);
           break;
         default:
           break;

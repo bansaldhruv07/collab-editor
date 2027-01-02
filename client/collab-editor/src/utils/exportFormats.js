@@ -149,10 +149,20 @@ function rebuildList(ol) {
   ol.replaceWith(result);
 }
 
-/** The editor's DOM as ordinary HTML that looks right without Quill's stylesheet. Does not touch the editor. */
-export function toPortableHtml(root) {
+/**
+ * The editor's DOM as ordinary HTML that looks right without Quill's stylesheet. Does not touch the editor. `sources`
+ * gives what to show for each stored picture; without it they are left for the caller to fill in.
+ */
+export function toPortableHtml(root, sources) {
   const copy = root.cloneNode(true);
   for (const node of copy.querySelectorAll(".ql-ui, .ql-cursor")) node.remove();
+  for (const img of sources ? copy.querySelectorAll("img[data-asset]") : []) {
+    const source = sources.get(img.getAttribute("data-asset"));
+    if (source) img.setAttribute("src", source);
+    else img.removeAttribute("src");
+    img.removeAttribute("data-asset");
+    img.removeAttribute("data-missing");
+  }
   for (const ol of copy.querySelectorAll("ol")) rebuildList(ol);
   for (const block of copy.querySelectorAll(".ql-code-block-container")) {
     const pre = copy.ownerDocument.createElement("pre");

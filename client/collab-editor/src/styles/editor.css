@@ -192,6 +192,82 @@
   padding: 0 4px;
 }
 
+.ql-editor img {
+  max-width: 100%;
+  height: auto;
+  cursor: pointer;
+}
+
+/* Still being fetched, or not to be had */
+.ql-editor img[data-asset]:not([src]) {
+  display: inline-block;
+  min-width: 160px;
+  min-height: 90px;
+  background: var(--bg-hover);
+  border: 1px dashed var(--border-color);
+}
+
+.cv-imagepanel {
+  position: absolute;
+  width: 270px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow:
+    var(--editor-paper-shadow),
+    0 6px 20px rgba(0, 0, 0, 0.14);
+  font-family: var(--font-body, system-ui, sans-serif);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: normal;
+  color: var(--text-primary);
+}
+
+.cv-imagepanel-sizes,
+.cv-imagepanel-row {
+  display: flex;
+  gap: 4px;
+}
+
+.cv-imagepanel button {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cv-imagepanel button:hover {
+  background: var(--bg-hover);
+}
+
+.cv-imagepanel button[aria-pressed="true"] {
+  background: var(--accent-subtle);
+  border-color: var(--accent-primary);
+}
+
+.cv-imagepanel input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-primary, transparent);
+  color: inherit;
+  font: inherit;
+}
+
+.cv-imagepanel .cv-imagepanel-row button {
+  flex: 0 0 auto;
+}
+
 .ql-editor hr {
   border: 0;
   border-top: 1px solid var(--border-color);

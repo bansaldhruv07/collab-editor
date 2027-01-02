@@ -21,6 +21,7 @@ const cleanupTrash = require("./jobs/cleanupTrash");
 const { migrateVersions } = require("./utils/migrateVersions");
 const { migratePlainText } = require("./utils/migratePlainText");
 const folderRoutes = require("./routes/folders");
+const assetRoutes = require("./routes/assets");
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -61,6 +62,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/documents", documentRoutes(io));
 app.use("/api/folders", folderRoutes);
+app.use("/api", assetRoutes);
 app.use("/api", shareLinkRoutes(io));
 app.use("/api/notifications", notificationRoutes);
 initializeSocket(io);

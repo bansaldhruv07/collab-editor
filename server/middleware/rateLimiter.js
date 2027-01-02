@@ -9,6 +9,15 @@ const apiLimiter = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
+  // Pictures have their own budget (below): one document can hold dozens.
+  skip: (req) => req.method === "GET" && req.path.startsWith("/assets/"),
+});
+const assetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.RATE_LIMIT_ASSET_MAX) || 3000,
+  message: { message: "Too many image requests, please try again in a few minutes" },
+  standardHeaders: true,
+  legacyHeaders: false,
 });
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -42,4 +51,4 @@ const sharingLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
-module.exports = { apiLimiter, authLimiter, redeemLimiter, sharingLimiter };
+module.exports = { apiLimiter, assetLimiter, authLimiter, redeemLimiter, sharingLimiter };
