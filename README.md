@@ -14,6 +14,13 @@ Built with React, Quill, Node, Express, Socket.IO and MongoDB, with its own oper
 - Every edit is saved as you type. Edits made while offline are kept in the open tab and merged when the connection returns (they are not kept if the tab is closed first).
 - Undo takes back only your own changes.
 
+**Formatting**
+
+- Headings, lists, checklists, quotes, code blocks, inline code, links, alignment, indent and dividers.
+- Type `/` to insert a block; select text for a small formatting bar. Focus mode can go full screen.
+- Pictures: drop, paste or pick a PNG, JPEG, GIF or WebP file of up to 5 MB, then resize it and describe it for screen readers. Only people who can open the document can load its pictures.
+- Tables, with rows and columns added and removed from a bar under the table. If two people change the shape at once, the server squares the table up for everyone. A cell holds one line of text or a picture.
+
 **Documents**
 
 - Templates, recycle bin (emptied after 30 days).
@@ -87,6 +94,7 @@ npm run dev -w collab-editor                   # terminal 2: app on http://local
 | `server/.env` | `CLIENT_URL` | The one browser origin allowed to call the server |
 | `server/.env` | `PORT`, `NODE_ENV` | Port (default 5000) and mode |
 | `server/.env` | `RATE_LIMIT_API_MAX` | API requests allowed per address in 15 minutes (default 600) |
+| `server/.env` | `RATE_LIMIT_ASSET_MAX` | Picture downloads allowed per address in 15 minutes (default 3000), counted separately |
 | `client/collab-editor/.env` | `VITE_API_URL` | REST base URL, ending in `/api` |
 | `client/collab-editor/.env` | `VITE_SOCKET_URL` | WebSocket server URL |
 
@@ -95,6 +103,8 @@ npm run dev -w collab-editor                   # terminal 2: app on http://local
 Versions used to be stored inside each document and now have their own collection. The server moves them when it starts, before accepting requests, and removes the old copy only after finding every version in the new place. **Back up the database before the first start.** A release from before this change will not show the moved versions.
 
 Search now reads a plain-text copy of each document. The server fills it in at start-up for documents that do not have it, without changing when they were edited.
+
+Uploaded pictures are stored in MongoDB, up to 200 MB per account, so the database grows with them and its backups include them. A picture is deleted when no document that used it is left; taking it out of the text does not free its space. Releases from before this change cannot show uploaded pictures, tables or dividers.
 
 ## Checks
 
@@ -119,6 +129,7 @@ All routes except register and login need `Authorization: Bearer <token>`.
 | `GET`, `POST /api/folders`; `PATCH`, `DELETE /api/folders/:id` | Your folders |
 | `GET /api/documents/:id`; `PATCH .../title`; `PUT .../content`; `POST .../duplicate` | One document |
 | `DELETE /api/documents/:id`; `GET /api/documents/trash`; `POST .../restore`; `DELETE .../permanent` | Recycle bin |
+| `POST /api/documents/:id/assets`; `PUT .../assets/:assetId`; `GET /api/assets/:assetId` | Upload a picture, use one in another document, load one |
 | `GET`, `POST .../versions`; `GET`, `PATCH .../versions/:versionId`; `POST .../versions/:versionId/restore` | History |
 | `GET`, `POST .../collaborators`; `PATCH`, `DELETE .../collaborators/:userId` | People |
 | `GET`, `POST .../share-links`; `DELETE .../share-links/:linkId`; `POST /api/share-links/redeem` | Share links |
@@ -141,5 +152,6 @@ All routes except register and login need `Authorization: Bearer <token>`.
 | `Ctrl + [`, `Ctrl + ]` | Editor | Decrease or increase indent |
 | `Ctrl + Shift + .`, `Ctrl + Alt + C` | Editor | Quote, code block |
 | `/` | Editor, in the text | Insert a block |
+| `Tab`, `Shift + Tab` | Editor, in a table | Next or previous cell |
 
 On macOS, `Ctrl` is `Command`.
