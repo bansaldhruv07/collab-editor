@@ -10,8 +10,10 @@ const cachedGet = async (key, url, forceRefresh) => {
     const cached = cache.get(key);
     if (cached) return cached;
   }
+  const { generation } = cache;
   const response = await api.get(url);
-  cache.set(key, response.data, 30000);
+  // Something changed, or the account did, while this was on its way: hand it back but do not keep it.
+  if (generation === cache.generation) cache.set(key, response.data, 30000);
   return response.data;
 };
 const getCollaborators = async (id) => {

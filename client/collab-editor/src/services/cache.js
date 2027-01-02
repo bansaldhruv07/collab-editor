@@ -1,6 +1,8 @@
 class SimpleCache {
   constructor() {
     this.store = new Map();
+    /** Grows whenever entries are thrown away, so a request already on its way knows its answer is out of date. */
+    this.generation = 0;
   }
   set(key, data, ttlMs = 30000) {
     this.store.set(key, {
@@ -21,6 +23,7 @@ class SimpleCache {
     this.store.delete(key);
   }
   invalidatePrefix(prefix) {
+    this.generation += 1;
     for (const key of this.store.keys()) {
       if (key.startsWith(prefix)) {
         this.store.delete(key);
@@ -28,6 +31,7 @@ class SimpleCache {
     }
   }
   clear() {
+    this.generation += 1;
     this.store.clear();
   }
 }
