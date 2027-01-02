@@ -2,6 +2,7 @@ import type { Server } from "socket.io";
 import { logActivity } from "../utils/activityLogger.js";
 import { DocumentModel } from "./models.js";
 import { compact, flushAllLogs } from "./oplog.js";
+import { plainTextOf } from "./plainText.js";
 import { addVersion, autoVersionDue } from "./versions.js";
 
 /** Wait this long after the last edit before saving, so typing does not hammer the database. */
@@ -160,6 +161,7 @@ export async function persistDocument(
   }
   doc.content = request.content;
   doc.htmlContent = htmlContent;
+  doc.plainText = plainTextOf(request.content);
   if (request.seq !== undefined) doc.snapshotSeq = request.seq;
   doc.lastEditedBy = saver.userId;
   const wordCount = request.content.split(/\s+/).filter(Boolean).length;

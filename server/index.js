@@ -19,6 +19,8 @@ const { errorHandler, notFound } = require("./middleware/errorHandler");
 const { apiLimiter, authLimiter } = require("./middleware/rateLimiter");
 const cleanupTrash = require("./jobs/cleanupTrash");
 const { migrateVersions } = require("./utils/migrateVersions");
+const { migratePlainText } = require("./utils/migratePlainText");
+const folderRoutes = require("./routes/folders");
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -58,6 +60,7 @@ app.get("/health", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/documents", documentRoutes(io));
+app.use("/api/folders", folderRoutes);
 app.use("/api", shareLinkRoutes(io));
 app.use("/api/notifications", notificationRoutes);
 initializeSocket(io);
@@ -70,6 +73,7 @@ const PORT = process.env.PORT || 5000;
 // No request is taken until data written by an earlier release has been brought up to date.
 connected
   .then(migrateVersions)
+  .then(migratePlainText)
   .then(() => {
     // After the move above, so that it never deletes a document whose versions are being copied.
     void cleanupTrash();

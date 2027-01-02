@@ -2,6 +2,7 @@ const OpLog = require("../models/OpLog");
 const ShareLink = require("../models/ShareLink");
 const AuditLog = require("../models/AuditLog");
 const Version = require("../models/Version");
+const DocumentState = require("../models/DocumentState");
 
 /** Deletes everything that belongs to documents which are gone for good (not the documents themselves). */
 async function purgeDocumentData(documentIds) {
@@ -11,6 +12,7 @@ async function purgeDocumentData(documentIds) {
     ShareLink.deleteMany(filter),
     AuditLog.deleteMany(filter),
     Version.deleteMany(filter),
+    DocumentState.deleteMany(filter),
   ]);
 }
 

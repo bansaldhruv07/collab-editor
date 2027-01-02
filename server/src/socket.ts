@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import type { Server, Socket } from "socket.io";
+import { markOpened } from "./library.js";
 import { findAccess, type Role } from "./access.js";
 import { UserModel } from "./models.js";
 import { addPresence, removeSocket, removeUser } from "./presence.js";
@@ -122,6 +123,10 @@ async function joinDocument(io: Server, socket: Socket, raw: unknown): Promise<v
   const entry = { userId: me.userId, name: me.name, color: me.color, socketId: socket.id };
   io.to(documentId).emit("presence-update", addPresence(documentId, entry));
   sendState(socket, session, "join");
+  // For the "recently opened" list. Nothing about editing depends on it.
+  markOpened(me.userId, documentId).catch((err: unknown) => {
+    console.error("could not record the visit:", err instanceof Error ? err.message : err);
+  });
 }
 
 async function openSession(socket: Socket, documentId: string) {

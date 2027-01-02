@@ -9,41 +9,24 @@ const { createNotification } = require("../utils/notificationHelper");
 const { evictUser, evictEveryone, updateLiveRole } = require("../src/socket");
 const { applyServerEdit, readLiveContent } = require("../src/sync/events");
 const { addVersion } = require("../src/versions");
-const { roleFor, can } = require("../src/access");
+const { roleFor } = require("../src/access");
+const { openDocument } = require("../utils/openDocument");
+const { plainTextOf } = require("../src/plainText");
+const { ownFolderId } = require("../src/folders");
+const {
+  VIEWS,
+  SORTS,
+  listDocuments,
+  librarySummary,
+  recentActivity,
+  setStar,
+  importStars,
+} = require("../src/library");
+const DocumentState = require("../models/DocumentState");
 const { recordAudit } = require("../utils/audit");
 const { purgeDocumentData } = require("../utils/purgeDocumentData");
 const AuditLog = require("../models/AuditLog");
 const { sharingLimiter } = require("../middleware/rateLimiter");
-
-const VIEW_ONLY = "You have view-only access to this document";
-// Said to somebody who HAS access but not enough for what they tried.
-const NOT_ALLOWED = {
-  restore: "Only the owner can restore versions",
-  rename: "Only the owner can rename",
-  share: "Only the owner can share this document",
-  delete: "Only owner can delete",
-  audit: "Only the owner can view the audit log",
-};
-
-/**
- * The one authorization check every document route uses. Sends the 403 itself and returns null when the person may not
- * do `action`; otherwise returns their role. Which role may do what is decided in src/access.ts, not here.
- */
-function authorize(res, document, user, action, message) {
-  const role = roleFor(document, user._id.toString());
-  if (!role) {
-    res.status(403).json({ message: "Access denied" });
-    return null;
-  }
-  if (!can(role, action)) {
-    res.status(403).json({ message: message || NOT_ALLOWED[action] || VIEW_ONLY });
-    return null;
-  }
-  return role;
-}
-
-/** A document in the recycle bin is gone for every route except the ones that bring it back or delete it for good. */
-const findLiveDocument = (id) => Document.findOne({ _id: id, deleted: { $ne: true } });
 
 /** One version of one document. Both ids must match, so access to a document gives no access to another's history. */
 const findVersion = (documentId, versionId) =>
@@ -51,7 +34,6 @@ const findVersion = (documentId, versionId) =>
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
-const SORT_FIELDS = ["updatedAt", "createdAt", "title"];
 const MAX_TITLE = 100;
 
 /** The title to store, or null when what was sent is not an acceptable title. */
@@ -74,52 +56,53 @@ module.exports = (io) => {
 
   router.get("/", protect, async (req, res, next) => {
     try {
-      const { search, sort = "updatedAt" } = req.query;
+      const { search, sort = "updatedAt", view = "all", folder } = req.query;
       if (search !== undefined && typeof search !== "string") {
         return res.status(400).json({ message: "search must be a single piece of text" });
       }
-      if (!SORT_FIELDS.includes(sort)) {
-        return res.status(400).json({ message: `sort must be one of ${SORT_FIELDS.join(", ")}` });
+      if (!SORTS.includes(sort)) {
+        return res.status(400).json({ message: `sort must be one of ${SORTS.join(", ")}` });
       }
-      const page = positive(req.query.page, 1, Number.MAX_SAFE_INTEGER);
-      const limit = positive(req.query.limit, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
-      const baseQuery = {
-        $or: [{ owner: req.user._id }, { collaborators: req.user._id }, { viewers: req.user._id }],
-        deleted: { $ne: true },
-      };
-      let query;
-      let sortOption;
-      if (search && search.trim()) {
-        query = {
-          ...baseQuery,
-          $text: { $search: search.trim() },
-        };
-        sortOption = { score: { $meta: "textScore" } };
-      } else {
-        query = baseQuery;
-        sortOption = { [sort]: -1 };
+      if (!VIEWS.includes(view)) {
+        return res.status(400).json({ message: `view must be one of ${VIEWS.join(", ")}` });
       }
-      const skip = (page - 1) * limit;
-      const [documents, total] = await Promise.all([
-        Document.find(query)
-          .select("title owner updatedAt createdAt")
-          .populate("owner", "name email")
-          .select(search && search.trim() ? { score: { $meta: "textScore" } } : {})
-          .sort(sortOption)
-          .skip(skip)
-          .limit(limit),
-        Document.countDocuments(query),
-      ]);
-      res.json({
-        documents,
-        pagination: {
-          total,
-          page,
-          limit,
-          pages: Math.ceil(total / limit),
-          hasMore: skip + documents.length < total,
-        },
-      });
+      if (folder !== undefined && typeof folder !== "string") {
+        return res.status(400).json({ message: "folder must be a single id" });
+      }
+      res.json(
+        await listDocuments(req.user._id.toString(), {
+          search,
+          sort,
+          view,
+          folder,
+          page: positive(req.query.page, 1, Number.MAX_SAFE_INTEGER),
+          limit: positive(req.query.limit, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE),
+        }),
+      );
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get("/summary", protect, async (req, res, next) => {
+    try {
+      res.json(await librarySummary(req.user._id.toString()));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get("/activity/recent", protect, async (req, res, next) => {
+    try {
+      res.json({ activity: await recentActivity(req.user._id.toString()) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post("/stars/import", protect, async (req, res, next) => {
+    try {
+      res.json({ imported: await importStars(req.user._id.toString(), req.body?.ids) });
     } catch (error) {
       next(error);
     }
@@ -134,6 +117,7 @@ module.exports = (io) => {
         title,
         content: "",
         owner: req.user._id,
+        folderId: await ownFolderId(req.user._id.toString(), req.body.folderId),
       });
       await logActivity(document, "document_created", req.user);
       await document.save();
@@ -145,14 +129,10 @@ module.exports = (io) => {
 
   router.post("/:id/duplicate", protect, async (req, res, next) => {
     try {
-      const original = await findLiveDocument(req.params.id);
-
-      if (!original) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-
       // Anyone who may read it may take a private copy (the copy is theirs; the original is untouched).
-      if (!authorize(res, original, req.user, "read")) return;
+      const opened = await openDocument(req, res, "read");
+      if (!opened) return;
+      const original = opened.document;
 
       // Copy the text as it is right now, including edits that have not been saved yet.
       const live = await readLiveContent(req.params.id);
@@ -160,10 +140,12 @@ module.exports = (io) => {
         title: `${original.title.slice(0, MAX_TITLE - " (Copy)".length)} (Copy)`,
         content: live.content,
         htmlContent: live.html,
+        plainText: plainTextOf(live.content),
         owner: req.user._id,
+        // A copy of your own document sits beside it. A copy of someone else's starts at the top level.
+        folderId: original.owner.toString() === req.user._id.toString() ? original.folderId : null,
       });
 
-      const { logActivity } = require("../utils/activityLogger");
       await logActivity(duplicate, "document_created", req.user, {
         duplicatedFrom: original._id,
         originalTitle: original.title,
@@ -206,32 +188,73 @@ module.exports = (io) => {
 
   router.get("/:id", protect, async (req, res, next) => {
     try {
-      const document = await Document.findOne({
-        _id: req.params.id,
-        deleted: { $ne: true },
-      })
-        .select("-activity")
-        .populate("owner", "name email")
-        .populate("collaborators", "name email")
-        .populate("viewers", "name email")
-        .populate("lastEditedBy", "name email");
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      // roleFor compares ids as strings, so it works on populated users too (toString of a document is its id).
-      const role = roleFor(
-        {
-          owner: document.owner._id,
-          collaborators: document.collaborators.map((c) => c._id),
-          viewers: document.viewers.map((v) => v._id),
-        },
-        req.user._id.toString(),
-      );
-      if (!role) {
-        return res.status(403).json({ message: "Access denied" });
-      }
+      const opened = await openDocument(req, res, "read");
+      if (!opened) return;
+      const { document, role } = opened;
+      await document.populate([
+        { path: "owner", select: "name email" },
+        { path: "collaborators", select: "name email" },
+        { path: "viewers", select: "name email" },
+        { path: "lastEditedBy", select: "name email" },
+      ]);
+      const { activity: _activity, folderId, archivedAt, ...shown } = document.toObject();
+      const state = await DocumentState.findOne({ userId: req.user._id, documentId: document._id });
       // `role` tells the page whether to open the editor read-only; the server enforces it regardless.
-      res.json({ ...document.toObject(), role });
+      res.json({
+        ...shown,
+        role,
+        starred: Boolean(state?.starred),
+        // Where it is kept and whether it is archived are the owner's business.
+        ...(role === "owner" ? { folderId, archivedAt } : {}),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.put("/:id/star", protect, async (req, res, next) => {
+    try {
+      const opened = await openDocument(req, res, "read", { accessOnly: true });
+      if (!opened) return;
+      await setStar(req.user._id.toString(), req.params.id, true);
+      res.json({ starred: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.delete("/:id/star", protect, async (req, res, next) => {
+    try {
+      const opened = await openDocument(req, res, "read", { accessOnly: true });
+      if (!opened) return;
+      await setStar(req.user._id.toString(), req.params.id, false);
+      res.json({ starred: false });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Moves the document to a folder, archives it or brings it back. None of this counts as editing it.
+  router.patch("/:id/organize", protect, async (req, res, next) => {
+    try {
+      const opened = await openDocument(req, res, "organize", { accessOnly: true });
+      if (!opened) return;
+      const { folderId, archived } = req.body ?? {};
+      const changes = {};
+      if (folderId !== undefined) {
+        changes.folderId = await ownFolderId(req.user._id.toString(), folderId);
+      }
+      if (archived !== undefined) {
+        if (typeof archived !== "boolean") {
+          return res.status(400).json({ message: "archived must be true or false" });
+        }
+        changes.archivedAt = archived ? new Date() : null;
+      }
+      if (Object.keys(changes).length === 0) {
+        return res.status(400).json({ message: "Send folderId or archived" });
+      }
+      await Document.updateOne({ _id: opened.document._id }, changes, { timestamps: false });
+      res.json({ message: "Saved" });
     } catch (error) {
       next(error);
     }
@@ -239,11 +262,9 @@ module.exports = (io) => {
 
   router.patch("/:id/title", protect, async (req, res, next) => {
     try {
-      const document = await findLiveDocument(req.params.id);
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      if (!authorize(res, document, req.user, "rename")) return;
+      const opened = await openDocument(req, res, "rename");
+      if (!opened) return;
+      const { document } = opened;
       const title = cleanTitle(req.body.title);
       if (title === null) return res.status(400).json({ message: BAD_TITLE });
       document.title = title;
@@ -257,11 +278,8 @@ module.exports = (io) => {
 
   router.put("/:id/content", protect, async (req, res, next) => {
     try {
-      const document = await findLiveDocument(req.params.id);
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      if (!authorize(res, document, req.user, "edit")) return;
+      const opened = await openDocument(req, res, "edit");
+      if (!opened) return;
       const { content, htmlContent, label } = req.body;
       if (typeof content !== "string") {
         return res.status(400).json({ message: "content must be a string" });
@@ -293,11 +311,9 @@ module.exports = (io) => {
 
   router.get("/:id/versions", protect, async (req, res, next) => {
     try {
-      const document = await findLiveDocument(req.params.id).select("owner collaborators viewers");
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      if (!authorize(res, document, req.user, "read")) return;
+      const opened = await openDocument(req, res, "read", { accessOnly: true });
+      if (!opened) return;
+      const { document } = opened;
       // Newest first, without the texts.
       const stored = await Version.find({ documentId: document._id })
         .select("savedBy savedAt label")
@@ -320,11 +336,8 @@ module.exports = (io) => {
   // Names the document as it is right now. Named versions are kept in preference to automatic ones.
   router.post("/:id/versions", protect, async (req, res, next) => {
     try {
-      const document = await findLiveDocument(req.params.id);
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      if (!authorize(res, document, req.user, "edit")) return;
+      const opened = await openDocument(req, res, "edit");
+      if (!opened) return;
       const label = typeof req.body.label === "string" ? req.body.label.trim() : "";
       if (label === "" || label.length > MAX_VERSION_NAME) {
         return res
@@ -348,11 +361,9 @@ module.exports = (io) => {
   // Renames a version. An empty name removes the name, which makes the version an ordinary automatic one.
   router.patch("/:id/versions/:versionId", protect, async (req, res, next) => {
     try {
-      const document = await findLiveDocument(req.params.id);
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      if (!authorize(res, document, req.user, "edit")) return;
+      const opened = await openDocument(req, res, "edit");
+      if (!opened) return;
+      const { document } = opened;
       const version = await findVersion(document._id, req.params.versionId);
       if (!version) {
         return res.status(404).json({ message: "Version not found" });
@@ -373,11 +384,9 @@ module.exports = (io) => {
 
   router.get("/:id/versions/:versionId", protect, async (req, res, next) => {
     try {
-      const document = await findLiveDocument(req.params.id).select("owner collaborators viewers");
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      if (!authorize(res, document, req.user, "read")) return;
+      const opened = await openDocument(req, res, "read", { accessOnly: true });
+      if (!opened) return;
+      const { document } = opened;
       const version = await findVersion(document._id, req.params.versionId);
       if (!version) {
         return res.status(404).json({ message: "Version not found" });
@@ -396,11 +405,9 @@ module.exports = (io) => {
 
   router.post("/:id/versions/:versionId/restore", protect, async (req, res, next) => {
     try {
-      const document = await findLiveDocument(req.params.id);
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      if (!authorize(res, document, req.user, "restore")) return;
+      const opened = await openDocument(req, res, "restore");
+      if (!opened) return;
+      const { document } = opened;
       const version = await findVersion(document._id, req.params.versionId);
       if (!version) {
         return res.status(404).json({ message: "Version not found" });
@@ -487,16 +494,9 @@ module.exports = (io) => {
 
   router.delete("/:id", protect, async (req, res, next) => {
     try {
-      const document = await Document.findOne({
-        _id: req.params.id,
-        deleted: { $ne: true },
-      });
-
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-
-      if (!authorize(res, document, req.user, "delete")) return;
+      const opened = await openDocument(req, res, "delete");
+      if (!opened) return;
+      const { document } = opened;
 
       document.deleted = true;
       document.deletedAt = new Date();
@@ -528,11 +528,9 @@ module.exports = (io) => {
 
   router.post("/:id/collaborators", protect, sharingLimiter, async (req, res, next) => {
     try {
-      const document = await findLiveDocument(req.params.id);
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      if (!authorize(res, document, req.user, "share")) return;
+      const opened = await openDocument(req, res, "share");
+      if (!opened) return;
+      const { document } = opened;
       const { email } = req.body;
       if (!email || typeof email !== "string") {
         return res.status(400).json({ message: "Email is required" });
@@ -581,11 +579,9 @@ module.exports = (io) => {
   // Changes what someone who already has access can do. Takes effect for their open tabs immediately.
   router.patch("/:id/collaborators/:userId", protect, sharingLimiter, async (req, res, next) => {
     try {
-      const document = await findLiveDocument(req.params.id);
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      if (!authorize(res, document, req.user, "share")) return;
+      const opened = await openDocument(req, res, "share");
+      if (!opened) return;
+      const { document } = opened;
       const { role } = req.body;
       if (!ASSIGNABLE_ROLES.includes(role)) {
         return res.status(400).json({ message: 'role must be "editor" or "viewer"' });
@@ -620,13 +616,11 @@ module.exports = (io) => {
 
   router.delete("/:id/collaborators/:userId", protect, sharingLimiter, async (req, res, next) => {
     try {
-      const document = await findLiveDocument(req.params.id);
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      if (!authorize(res, document, req.user, "share", "Only the owner can remove collaborators")) {
-        return;
-      }
+      const opened = await openDocument(req, res, "share", {
+        message: "Only the owner can remove collaborators",
+      });
+      if (!opened) return;
+      const { document } = opened;
       const userId = req.params.userId;
       const had = roleFor(document, userId);
       document.collaborators = document.collaborators.filter((c) => c.toString() !== userId);
@@ -648,11 +642,9 @@ module.exports = (io) => {
 
   router.get("/:id/collaborators", protect, async (req, res, next) => {
     try {
-      const document = await findLiveDocument(req.params.id);
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      if (!authorize(res, document, req.user, "read")) return;
+      const opened = await openDocument(req, res, "read");
+      if (!opened) return;
+      const { document } = opened;
       res.json(await peopleOf(document._id));
     } catch (error) {
       next(error);
@@ -662,11 +654,9 @@ module.exports = (io) => {
   // Newest first. Pass `before` (an ISO date from the oldest entry you have) to read further back.
   router.get("/:id/audit", protect, async (req, res, next) => {
     try {
-      const document = await findLiveDocument(req.params.id).select("owner collaborators viewers");
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      if (!authorize(res, document, req.user, "audit")) return;
+      const opened = await openDocument(req, res, "audit", { accessOnly: true });
+      if (!opened) return;
+      const { document } = opened;
       const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
       const filter = { documentId: document._id };
       if (typeof req.query.before === "string" && !Number.isNaN(Date.parse(req.query.before))) {
@@ -681,14 +671,9 @@ module.exports = (io) => {
 
   router.get("/:id/activity", protect, async (req, res, next) => {
     try {
-      const document = await findLiveDocument(req.params.id).populate(
-        "activity.user",
-        "name email",
-      );
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      if (!authorize(res, document, req.user, "read")) return;
+      const opened = await openDocument(req, res, "read");
+      if (!opened) return;
+      const document = await opened.document.populate("activity.user", "name email");
       const activityFeed = document.activity.sort((a, b) => b.timestamp - a.timestamp);
       res.json({ activity: activityFeed.slice(0, 50) });
     } catch (error) {

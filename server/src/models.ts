@@ -1,4 +1,7 @@
+import type { Model as MongooseModel, Types } from "mongoose";
 import DocumentSchemaModel from "../models/Document.js";
+import DocumentStateSchemaModel from "../models/DocumentState.js";
+import FolderSchemaModel from "../models/Folder.js";
 import OpLogSchemaModel from "../models/OpLog.js";
 import UserSchemaModel from "../models/User.js";
 import VersionSchemaModel from "../models/Version.js";
@@ -33,6 +36,7 @@ export interface DocumentRecord {
   deleted?: boolean;
   content: string;
   htmlContent: string;
+  plainText?: string;
   snapshotSeq?: number;
   lastEditedBy?: Id;
   updatedAt: Date;
@@ -79,6 +83,46 @@ interface OpLogModelType {
   find(filter: object): OpLogQuery<OpLogRecord[]>;
   deleteMany(filter: object): Promise<unknown>;
 }
+
+export interface ActivityRecord {
+  type: string;
+  user: Types.ObjectId;
+  userName: string;
+  metadata?: Record<string, unknown>;
+  timestamp: Date;
+}
+
+/** A document as the library (lists, search, folders) sees it. */
+export interface LibraryDocument {
+  _id: Types.ObjectId;
+  title: string;
+  owner: Types.ObjectId | { _id: Types.ObjectId; name: string; email: string };
+  folderId?: Types.ObjectId | null;
+  archivedAt?: Date | null;
+  plainText?: string;
+  activity?: ActivityRecord[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface DocumentStateRecord {
+  userId: Types.ObjectId;
+  documentId: Types.ObjectId;
+  starred: boolean;
+  openedAt: Date | null;
+}
+
+export interface FolderRecord {
+  _id: Types.ObjectId;
+  name: string;
+  owner: Types.ObjectId;
+  parent: Types.ObjectId | null;
+}
+
+export const LibraryModel = DocumentSchemaModel as unknown as MongooseModel<LibraryDocument>;
+export const DocumentStateModel =
+  DocumentStateSchemaModel as unknown as MongooseModel<DocumentStateRecord>;
+export const FolderModel = FolderSchemaModel as unknown as MongooseModel<FolderRecord>;
 
 export const OpLogModel = OpLogSchemaModel as unknown as OpLogModelType;
 export const DocumentModel = DocumentSchemaModel as unknown as Model<DocumentRecord>;

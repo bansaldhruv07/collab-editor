@@ -229,6 +229,25 @@ describe("roles: owner, editor, viewer", () => {
         refused: ["viewer", "editor", "outsider"],
       },
       {
+        name: "move or archive it",
+        method: "patch",
+        path: () => `/documents/${docId}/organize`,
+        body: () => ({ archived: true }),
+        refused: ["viewer", "editor", "outsider"],
+      },
+      {
+        name: "star it",
+        method: "put",
+        path: () => `/documents/${docId}/star`,
+        refused: ["outsider"],
+      },
+      {
+        name: "unstar it",
+        method: "delete",
+        path: () => `/documents/${docId}/star`,
+        refused: ["outsider"],
+      },
+      {
         name: "read the document",
         method: "get",
         path: () => `/documents/${docId}`,
@@ -329,10 +348,13 @@ describe("roles: owner, editor, viewer", () => {
           .replace(new RegExp(editor.id, "g"), ":userId")}`;
       const tested = new Set(attempts.map((a) => shape(a.method, a.path())));
       // Open to any signed-in person on purpose: they only ever touch the caller's own documents, or (redeem) are checked
-      // by the link itself. Each has its own tests.
+      // by the link itself. Each has its own tests (the library ones in library.test.ts).
       const openOnPurpose = new Set([
         "GET /",
         "POST /",
+        "GET /summary",
+        "GET /activity/recent",
+        "POST /stars/import",
         "GET /trash",
         "POST /:id/restore",
         "DELETE /:id/permanent",

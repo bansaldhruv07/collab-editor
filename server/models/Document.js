@@ -47,6 +47,23 @@ const documentSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    // The words without markup, for search. Not loaded unless asked for.
+    plainText: {
+      type: String,
+      default: "",
+      select: false,
+    },
+    // Where the owner keeps it (see models/Folder.js). null is the top level.
+    folderId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Folder",
+      default: null,
+    },
+    // Set when the owner has archived it: out of their lists, otherwise unchanged.
+    archivedAt: {
+      type: Date,
+      default: null,
+    },
     // `content` already includes every logged edit up to and including this one (see models/OpLog.js).
     snapshotSeq: {
       type: Number,
@@ -95,17 +112,17 @@ const documentSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    toJSON: {
+      transform: (_document, json) => {
+        delete json.plainText;
+        return json;
+      },
+    },
   },
 );
 documentSchema.index({ owner: 1 });
 documentSchema.index({ collaborators: 1 });
 documentSchema.index({ viewers: 1 });
 documentSchema.index({ owner: 1, updatedAt: -1 });
-documentSchema.index(
-  { title: "text", content: "text" },
-  {
-    weights: { title: 10, content: 1 },
-    name: "document_text_index",
-  },
-);
+documentSchema.index({ folderId: 1 });
 module.exports = mongoose.model("Document", documentSchema);

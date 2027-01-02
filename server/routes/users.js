@@ -111,6 +111,8 @@ router.delete("/me", protect, async (req, res, next) => {
       { $pull: { collaborators: req.user._id } },
     );
     await Document.updateMany({ viewers: req.user._id }, { $pull: { viewers: req.user._id } });
+    await require("../models/Folder").deleteMany({ owner: req.user._id });
+    await require("../models/DocumentState").deleteMany({ userId: req.user._id });
     await User.findByIdAndDelete(req.user._id);
     res.json({ message: "Account deleted successfully" });
   } catch (error) {

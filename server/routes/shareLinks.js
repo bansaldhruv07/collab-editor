@@ -4,7 +4,8 @@ const Document = require("../models/Document");
 const ShareLink = require("../models/ShareLink");
 const { protect } = require("../middleware/auth");
 const { redeemLimiter, sharingLimiter } = require("../middleware/rateLimiter");
-const { roleFor, can, strongerRole } = require("../src/access");
+const { roleFor, strongerRole } = require("../src/access");
+const { openDocument } = require("../utils/openDocument");
 const { updateLiveRole } = require("../src/socket");
 const {
   newToken,
@@ -38,15 +39,9 @@ module.exports = (io) => {
       if (!mongoose.isValidObjectId(req.params.id)) {
         return res.status(404).json({ message: "Document not found" });
       }
-      const document = await Document.findOne({ _id: req.params.id, deleted: { $ne: true } });
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      const role = roleFor(document, req.user._id.toString());
-      if (!role) return res.status(403).json({ message: "Access denied" });
-      if (!can(role, "share")) {
-        return res.status(403).json({ message: "Only the owner can share this document" });
-      }
+      const opened = await openDocument(req, res, "share", { accessOnly: true });
+      if (!opened) return;
+      const { document } = opened;
       const terms = parseLinkTerms(req.body);
       if ("error" in terms) {
         return res.status(400).json({ message: terms.error });
@@ -90,15 +85,9 @@ module.exports = (io) => {
       if (!mongoose.isValidObjectId(req.params.id)) {
         return res.status(404).json({ message: "Document not found" });
       }
-      const document = await Document.findOne({ _id: req.params.id, deleted: { $ne: true } });
-      if (!document) {
-        return res.status(404).json({ message: "Document not found" });
-      }
-      const role = roleFor(document, req.user._id.toString());
-      if (!role) return res.status(403).json({ message: "Access denied" });
-      if (!can(role, "share")) {
-        return res.status(403).json({ message: "Only the owner can share this document" });
-      }
+      const opened = await openDocument(req, res, "share", { accessOnly: true });
+      if (!opened) return;
+      const { document } = opened;
       const links = await ShareLink.find({
         documentId: document._id,
         revokedAt: null,
@@ -122,15 +111,13 @@ module.exports = (io) => {
         ) {
           return res.status(404).json({ message: "Link not found" });
         }
-        const document = await Document.findById(req.params.id);
-        if (!document) {
-          return res.status(404).json({ message: "Document not found" });
-        }
-        const role = roleFor(document, req.user._id.toString());
-        if (!role) return res.status(403).json({ message: "Access denied" });
-        if (!can(role, "share")) {
-          return res.status(403).json({ message: "Only the owner can share this document" });
-        }
+        // A link to a binned document can still be revoked.
+        const opened = await openDocument(req, res, "share", {
+          includeBinned: true,
+          accessOnly: true,
+        });
+        if (!opened) return;
+        const { document } = opened;
         const link = await ShareLink.findOneAndUpdate(
           { _id: req.params.linkId, documentId: document._id, revokedAt: null },
           { revokedAt: new Date() },

@@ -4,6 +4,10 @@ const errorHandler = (err, req, res, _next) => {
   console.error(err.stack);
   let statusCode = res.statusCode && res.statusCode !== 200 ? res.statusCode : 500;
   let message = err.message || "Internal server error";
+  // A refusal from the services layer, which says what to answer.
+  if (err.name === "LibraryError") {
+    statusCode = err.status;
+  }
   if (err.name === "CastError") {
     statusCode = 400;
     message = "Invalid ID format";
