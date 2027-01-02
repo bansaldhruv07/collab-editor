@@ -14,12 +14,14 @@ import {
 /** Fires a paste at the editor, the way the clipboard would: either an image file or plain text. */
 async function paste(
   page: Page,
-  what: { imagePixels: [number, number] } | { text: string },
+  what: { imagePixels: [number, number] } | { text: string } | { html: string },
 ): Promise<void> {
   await page.evaluate(async (input) => {
     const data = new DataTransfer();
     if ("text" in input) {
       data.setData("text/plain", input.text);
+    } else if ("html" in input) {
+      data.setData("text/html", input.html);
     } else {
       const [width, height] = input.imagePixels;
       const canvas = document.createElement("canvas");
@@ -63,7 +65,11 @@ async function reloadDocument(page: Page): Promise<void> {
 }
 
 test.describe("pasting large content (B1)", () => {
-  test("B1: an image too large to sync is refused with a message and nothing typed is lost", async ({
+  /**
+   * B1 was a picture too big for one message closing the connection. A pasted picture file is now uploaded instead of
+   * being written into the document; one that arrives written out inside pasted HTML is still refused.
+   */
+  test("B1: a large pasted picture is uploaded, and the text around it is kept", async ({
     browser,
     request,
   }) => {
@@ -75,6 +81,29 @@ test.describe("pasting large content (B1)", () => {
 
     await typeAtEnd(page, " before");
     await paste(page, { imagePixels: [640, 480] });
+    await expect(editorBox(page).locator('img[data-asset][src^="blob:"]')).toHaveCount(1);
+    await typeAtEnd(page, " after");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+
+    await reloadDocument(page);
+    await expect(editorBox(page).locator("img[data-asset]")).toHaveCount(1);
+    await expect(editorBox(page)).toContainText("start before");
+    await expect(editorBox(page)).toContainText("after");
+    expect(reconnections).toBeLessThanOrEqual(1); // the reload itself
+  });
+
+  test("B1: a picture too large to sync inside pasted HTML is refused with a message", async ({
+    browser,
+    request,
+  }) => {
+    const alice = await makeUser(request, "Alice");
+    const id = await makeDocument(request, alice, [], "start");
+    const page = await openEditor(browser, alice, id);
+    let reconnections = 0;
+    page.on("websocket", () => (reconnections += 1));
+
+    await typeAtEnd(page, " before");
+    await paste(page, { html: `<img src="data:image/png;base64,${"A".repeat(600_000)}">` });
     await expect(page.getByText(/too large/i)).toBeVisible();
     await expect(editorBox(page).locator("img")).toHaveCount(0);
     await typeAtEnd(page, " after");
@@ -82,7 +111,7 @@ test.describe("pasting large content (B1)", () => {
 
     await reloadDocument(page);
     expect(await documentText(page)).toBe("start before after");
-    expect(reconnections).toBeLessThanOrEqual(1); // the reload itself
+    expect(reconnections).toBeLessThanOrEqual(1);
   });
 
   test("B1: a small image is still accepted and saved", async ({ browser, request }) => {
