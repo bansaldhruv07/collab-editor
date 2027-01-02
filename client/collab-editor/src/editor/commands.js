@@ -1,6 +1,7 @@
 // What the user can do to the text. The toolbar, the selection bar, the slash menu and the keyboard shortcuts all call
 // these, so a thing behaves the same however it was asked for.
 import Delta from "quill-delta";
+import { insertTable } from "./tables";
 
 /**
  * Puts a horizontal rule at the caret. At the end of a line it goes below that line; in the middle of one the line is
@@ -8,6 +9,7 @@ import Delta from "quill-delta";
  */
 export function insertDivider(quill) {
   const range = quill.getSelection(true);
+  if (quill.getFormat(range).table) return; // it would cut the table in two
   let index = range.index + range.length;
   const [line, offset] = quill.getLine(index);
   const change = new Delta();
@@ -21,6 +23,15 @@ export function insertDivider(quill) {
   change.insert({ divider: true });
   quill.updateContents(change, "user");
   quill.setSelection(index + (split ? 2 : 1), 0, "silent");
+}
+
+/** A 3 by 3 table after the current line. Does nothing inside a table. */
+export function addTable(quill) {
+  const range = quill.getSelection(true);
+  const result = insertTable(quill.getContents().ops, range.index);
+  if (!result) return;
+  quill.updateContents(result.change, "user");
+  quill.setSelection(result.caret, 0, "user");
 }
 
 export function toggleInline(quill, name) {

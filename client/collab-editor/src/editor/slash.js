@@ -1,5 +1,5 @@
 // The "/" menu: when it is open, what it offers, and what choosing does.
-import { insertDivider } from "./commands";
+import { addTable, insertDivider } from "./commands";
 import { chooseImages } from "./images";
 
 const line = (formats) => (quill) => {
@@ -38,8 +38,19 @@ export const BLOCKS = [
     keywords: "horizontal rule line separator",
     run: insertDivider,
   },
-  { id: "image", label: "Image", keywords: "picture photo upload", run: chooseImages },
+  { id: "table", label: "Table", keywords: "grid rows columns", run: addTable },
+  {
+    id: "image",
+    label: "Image",
+    keywords: "picture photo upload",
+    run: chooseImages,
+    inCell: true,
+  },
 ];
+
+/** In a table cell only what keeps it a cell can be added. */
+export const blocksFor = (formats) =>
+  formats.table ? BLOCKS.filter((block) => block.inCell) : BLOCKS;
 
 /**
  * The words typed after a "/" that should open the menu, or null. The slash has to start the line or follow a space, so

@@ -26,6 +26,31 @@ function markdownRun(run) {
 
 const rawText = (line) => line.runs.map((run) => run.text ?? "").join("");
 
+/** The rows of the table starting at line `from`, each a list of its cell lines, and how many lines that was. */
+function tableRows(lines, from) {
+  const rows = [];
+  let id = null;
+  let i = from;
+  for (; lines[i]?.attributes.table; i += 1) {
+    if (lines[i].attributes.table !== id) rows.push([]);
+    id = lines[i].attributes.table;
+    rows[rows.length - 1].push(lines[i]);
+  }
+  return { rows, count: i - from };
+}
+
+/** A Markdown table needs a heading row, so the first row serves as one. */
+function markdownTable(rows) {
+  const width = Math.max(...rows.map((row) => row.length));
+  const write = (cells) => `| ${cells.join(" | ")} |`;
+  const text = rows.map((row) =>
+    Array.from({ length: width }, (_, i) =>
+      (row[i]?.runs.map(markdownRun).join("") ?? "").replaceAll("|", "\\|"),
+    ),
+  );
+  return [write(text[0]), write(Array(width).fill("---")), ...text.slice(1).map(write)].join("\n");
+}
+
 /** The number each numbered item gets, counting separately at each depth. */
 function listCounter() {
   let counts = [];
@@ -54,7 +79,11 @@ export function toMarkdown(ops, title) {
     const line = lines[i];
     const { attributes } = line;
     const count = number(attributes);
-    if (line.divider) {
+    if (attributes.table) {
+      const { rows, count: taken } = tableRows(lines, i);
+      blocks.push(["table", markdownTable(rows)]);
+      i += taken - 1;
+    } else if (line.divider) {
       blocks.push(["divider", "---"]);
     } else if (attributes["code-block"]) {
       const code = [];
@@ -87,21 +116,30 @@ export function toMarkdown(ops, title) {
   return `${markdown}\n`;
 }
 
+const plainRuns = (line) =>
+  line.runs
+    .map((run) => run.text ?? (run.attributes.alt ? `[image: ${run.attributes.alt}]` : ""))
+    .join("");
+
 export function toPlainText(ops) {
   const number = listCounter();
-  return documentLines(ops)
-    .map((line) => {
-      const count = number(line.attributes);
-      if (line.divider) return "----------";
-      const text = line.runs
-        .map((run) => run.text ?? (run.attributes.alt ? `[image: ${run.attributes.alt}]` : ""))
-        .join("");
-      const { list, indent = 0 } = line.attributes;
-      if (!list) return text;
-      return "  ".repeat(indent) + (LIST_MARKERS.text[list] ?? `${count}. `) + text;
-    })
-    .join("\n")
-    .concat("\n");
+  const lines = documentLines(ops);
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const count = number(line.attributes);
+    const { list, table, indent = 0 } = line.attributes;
+    if (table) {
+      // Tabs between cells, so that it pastes into a spreadsheet as it was.
+      const { rows, count: taken } = tableRows(lines, i);
+      out.push(...rows.map((row) => row.map(plainRuns).join("\t")));
+      i += taken - 1;
+    } else if (line.divider) out.push("----------");
+    else if (!list) out.push(plainRuns(line));
+    else
+      out.push("  ".repeat(indent) + (LIST_MARKERS.text[list] ?? `${count}. `) + plainRuns(line));
+  }
+  return `${out.join("\n")}\n`;
 }
 
 const indentOf = (node) => Number(/\bql-indent-(\d)\b/.exec(node.className)?.[1] ?? 0);

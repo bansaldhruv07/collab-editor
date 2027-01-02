@@ -1211,6 +1211,14 @@
   max-width: 100%;
   height: auto;
 }
+.cv-preview table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.cv-preview td {
+  border: 1px solid var(--border-color);
+  padding: 0 4px;
+}
 .cv-diff {
   max-height: 180px;
   margin-top: var(--space-1);

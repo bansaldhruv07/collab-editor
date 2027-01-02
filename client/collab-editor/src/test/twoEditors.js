@@ -1,7 +1,7 @@
 // Two real Quill editors joined by the real sync engine, with delivery under the test's control. Edits made before
 // `settle()` are concurrent, which is the case every format has to survive.
 import Quill from "quill";
-import { ServerDocument, SyncClient, fingerprintJSON } from "@converge/sync-engine";
+import { ServerDocument, SyncClient, fingerprintJSON, repairTables } from "@converge/sync-engine";
 import "../editor/formats";
 import "./layoutStubs";
 
@@ -9,7 +9,7 @@ export function twoEditors(initial = { ops: [{ insert: "\n" }] }) {
   const server = new ServerDocument({ content: initial });
   const users = ["a", "b"].map((name) => {
     const host = document.body.appendChild(document.createElement("div"));
-    const quill = new Quill(host, { modules: { toolbar: false } });
+    const quill = new Quill(host, { modules: { toolbar: false, table: true } });
     quill.setContents(initial, "silent");
     const client = new SyncClient({ clientId: name, revision: 0, content: initial });
     const user = { name, quill, client, outbox: [], inbox: [] };
@@ -21,6 +21,18 @@ export function twoEditors(initial = { ops: [{ insert: "\n" }] }) {
     return user;
   });
 
+  let repairs = 0;
+  /** What the real server does after each edit (server/src/socket sync): mend any table the merge left uneven. */
+  function mendTables() {
+    const fix = repairTables(server.snapshot().content);
+    if (!fix) return;
+    repairs += 1;
+    const op = { clientId: "server", seq: repairs, baseRevision: server.revision, delta: fix };
+    const result = server.receive(op);
+    if (result.status !== "applied") throw new Error(`repair: ${result.reason}`);
+    for (const user of users) user.inbox.push(result.op);
+  }
+
   /** Delivers everything until nobody is waiting for anything. `first` says whose edit reaches the server first. */
   function settle(first = "a") {
     const order = first === "a" ? users : [...users].reverse();
@@ -30,6 +42,7 @@ export function twoEditors(initial = { ops: [{ insert: "\n" }] }) {
           const result = server.receive(op);
           if (result.status !== "applied") throw new Error(`${user.name}: ${result.reason}`);
           for (const other of users) other.inbox.push(result.op);
+          mendTables();
         }
       }
       for (const user of order) {

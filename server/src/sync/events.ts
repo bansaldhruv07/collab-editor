@@ -4,6 +4,7 @@ import {
   MAX_EDIT_BYTES,
   changeBetween,
   jsonBytes,
+  repairTables,
   splitDelta,
   toDelta,
   toJSON,
@@ -91,6 +92,16 @@ function afterApplied(io: Server, session: Session, editor: Saver, op: ServerOp)
   });
   fanOut(io, session, [op]);
   scheduleSave(io, editor, session.documentId, () => saveRequest(session));
+}
+
+/**
+ * Two people's edits always merge into one text, but not always into a sound table (a column added while a row is
+ * added leaves a row a cell short). Mended here and nowhere else, as one more edit that everyone receives.
+ */
+function mendTables(io: Server, session: Session, editor: Saver): void {
+  const fix = repairTables(session.doc.content);
+  // If the document is too full for the extra cells, it stays as it is: uneven is better than refusing the edit.
+  if (fix) applyInPieces(io, session, editor, toDelta(fix));
 }
 
 /** What to write to the database for this session right now. Produced at save time, so it holds every edit so far. */
@@ -216,6 +227,7 @@ export async function applyServerEdit(
     if (change.ops.length > 0) {
       const failure = applyInPieces(io, session, editor, change);
       if (failure) return { status: "failed", reason: failure };
+      mendTables(io, session, editor);
     } else {
       scheduleSave(io, editor, documentId, () => saveRequest(session));
     }
@@ -263,7 +275,9 @@ function handleOp(io: Server, socket: Socket, payload: OpPayload): void {
   const result = session.doc.receive(payload.op);
   switch (result.status) {
     case "applied": {
-      afterApplied(io, session, { userId: me.userId, name: me.name }, result.op);
+      const editor = { userId: me.userId, name: me.name };
+      afterApplied(io, session, editor, result.op);
+      mendTables(io, session, editor);
       return;
     }
     case "duplicate": {

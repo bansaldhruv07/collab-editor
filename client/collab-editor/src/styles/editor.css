@@ -29,7 +29,7 @@
   left: 0;
   width: 0;
   height: 0;
-  z-index: 25;
+  z-index: 35; /* over the floating word count, under the page header */
 }
 
 .cv-selectionbar,
@@ -266,6 +266,57 @@
 
 .cv-imagepanel .cv-imagepanel-row button {
   flex: 0 0 auto;
+}
+
+.ql-editor table {
+  margin: 0.9em 0;
+}
+
+/* As specific as Quill's own rule, which draws black borders */
+.ql-snow .ql-editor td {
+  border: 1px solid var(--border-color);
+  padding: 6px 10px;
+  vertical-align: top;
+}
+
+.cv-tablebar {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: max-content;
+  max-width: 320px;
+  padding: 3px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow:
+    var(--editor-paper-shadow),
+    0 6px 20px rgba(0, 0, 0, 0.14);
+  font-family: var(--font-body, system-ui, sans-serif);
+  font-size: 12.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+@media (min-width: 641px) {
+  .cv-tablebar {
+    max-width: none;
+  }
+}
+
+.cv-tablebar button {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cv-tablebar button:hover {
+  background: var(--bg-hover);
 }
 
 .ql-editor hr {

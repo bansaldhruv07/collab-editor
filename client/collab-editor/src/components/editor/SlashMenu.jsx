@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { chooseBlock, matchBlocks, slashQuery, typedSlashAt } from "../../editor/slash";
+import { blocksFor, chooseBlock, matchBlocks, slashQuery, typedSlashAt } from "../../editor/slash";
 import { useOverlay } from "./useOverlay";
 
 const MENU_WIDTH = 230;
@@ -12,7 +12,7 @@ function SlashMenu({ quill }) {
   const listId = useId();
   const [menu, setMenu] = useState(null); // { start, query, left, top, above }
   const [active, setActive] = useState(0);
-  const items = menu ? matchBlocks(menu.query) : [];
+  const items = menu?.list ?? [];
   const current = Math.min(active, Math.max(0, items.length - 1));
   // The key listener is added once; it reads which option the arrows are on from here.
   const shown = useRef({ active: 0 });
@@ -49,7 +49,7 @@ function SlashMenu({ quill }) {
       const query = slashQuery(quill.getText(lineStart, range.index - lineStart));
       // It must still be the same slash that was typed, and something must still match.
       if (query === null || range.index - query.length - 1 !== from) return close();
-      const list = matchBlocks(query);
+      const list = matchBlocks(query, blocksFor(quill.getFormat(from)));
       return list.length ? { start: from, query, list } : close();
     };
     const update = () => {
@@ -61,6 +61,7 @@ function SlashMenu({ quill }) {
       setMenu({
         start: found.start,
         query: found.query,
+        list: found.list,
         left: Math.max(
           8,
           Math.min(bounds?.left ?? 0, quill.container.clientWidth - MENU_WIDTH - 8),
@@ -131,6 +132,8 @@ function SlashMenu({ quill }) {
       className="cv-slash anim-fade"
       role="listbox"
       aria-label="Insert a block"
+      // Focus stays in the text; this only lets the list count as reachable when it has to scroll.
+      tabIndex={0}
       style={{
         left: menu.left,
         top: menu.top,

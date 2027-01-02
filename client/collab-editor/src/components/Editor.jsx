@@ -3,7 +3,9 @@ import Quill from "quill";
 import "quill/dist/quill.snow.css";
 import "../styles/editor.css";
 import "../editor/formats";
-import { insertDivider } from "../editor/commands";
+import { addTable, insertDivider } from "../editor/commands";
+import { guardTables } from "../editor/tableKeys";
+import TableBar from "./editor/TableBar";
 import { addImages, chooseImages, connectImages } from "../editor/images";
 import { assetIds } from "../editor/assetRefs";
 import { IMAGE_TYPES } from "../services/assetService";
@@ -19,7 +21,7 @@ const TOOLBAR_OPTIONS = [
   ["bold", "italic", "underline", "strike", "code"],
   [{ list: "ordered" }, { list: "bullet" }, { list: "check" }],
   [{ indent: "-1" }, { indent: "+1" }, { align: [] }],
-  ["blockquote", "code-block", "divider"],
+  ["blockquote", "code-block", "divider", "table"],
   [{ color: [] }, { background: [] }],
   ["link", "image"],
   ["clean"],
@@ -80,6 +82,7 @@ const Editor = forwardRef(function Editor(
     const quill = new Quill(editorRef.current, {
       theme: "snow",
       modules: {
+        table: true,
         toolbar: {
           container: TOOLBAR_OPTIONS,
           handlers: {
@@ -88,6 +91,9 @@ const Editor = forwardRef(function Editor(
             },
             image() {
               chooseImages(this.quill);
+            },
+            table() {
+              addTable(this.quill);
             },
           },
         },
@@ -113,6 +119,7 @@ const Editor = forwardRef(function Editor(
     labelToolbar(quill.getModule("toolbar").container);
     cursorsRef.current = new RemoteCursorLayer(quill);
     bindShortcuts(quill);
+    guardTables(quill);
     connectImages(quill, {
       upload: (file) => handlers.current.images.upload(file),
       onError: (message) => handlers.current.onRejected?.(message),
@@ -146,6 +153,7 @@ const Editor = forwardRef(function Editor(
           <SelectionBar quill={quillInstance} />
           <SlashMenu quill={quillInstance} />
           <ImagePanel quill={quillInstance} />
+          <TableBar quill={quillInstance} />
         </>
       )}
     </div>

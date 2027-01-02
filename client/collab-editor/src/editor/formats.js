@@ -34,6 +34,31 @@ class AssetImage extends QuillImage {
   }
 }
 
+const QuillTable = Quill.import("modules/table");
+
+/**
+ * Quill's table support, minus its habit of filling in missing cells on whichever screen notices first: two screens
+ * doing that at once adds the cells twice. The server mends tables instead, once (`repairTables` in the sync engine).
+ */
+class SharedTable extends QuillTable {
+  listenBalanceCells() {}
+}
+
+Quill.register("modules/table", SharedTable, true);
+
+const QuillCell = Quill.import("formats/table");
+const NOT_IN_CELLS = ["header", "list", "blockquote", "code-block"];
+
+/** A heading or a list is a different kind of line, so making a cell one would take it out of the table. */
+class SharedCell extends QuillCell {
+  format(name, value) {
+    if (value && NOT_IN_CELLS.includes(name)) return;
+    super.format(name, value);
+  }
+}
+
+// After the module, which registers Quill's own cell.
+Quill.register(SharedCell, true);
 Quill.register(Divider, true);
 Quill.register(AssetImage, true);
 Quill.import("ui/icons").divider =

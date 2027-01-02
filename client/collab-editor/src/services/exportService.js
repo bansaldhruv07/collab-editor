@@ -64,6 +64,8 @@ const exportAsHTML = async (title, quill) => {
     ul.checklist { list-style: none; padding-left: 4px; }
     hr { border: 0; border-top: 1px solid #d1d5db; margin: 2em 0; }
     img { max-width: 100%; height: auto; }
+    table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 1em 0; }
+    td { border: 1px solid #d1d5db; padding: 4px 8px; vertical-align: top; }
     a { color: #4F46E5; }
   </style>
 </head>

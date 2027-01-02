@@ -16,6 +16,7 @@ const BUTTONS = [
   [".ql-blockquote", "Quote", "quote"],
   [".ql-code-block", "Code block", "codeBlock"],
   [".ql-divider", "Divider", null],
+  [".ql-table", "Table", null],
   [".ql-link", "Link", "link"],
   [".ql-image", "Image", null],
   [".ql-clean", "Clear formatting", null],

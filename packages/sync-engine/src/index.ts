@@ -20,3 +20,11 @@ export type {
   RejectReason,
   ServerOp,
 } from "./types.js";
+export {
+  findTables,
+  repairTables,
+  MAX_TABLE_COLUMNS,
+  type Table,
+  type TableRow,
+  type TableCell,
+} from "./tables.js";

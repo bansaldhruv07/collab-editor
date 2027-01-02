@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { API, makeDocument, makeUser, openEditor } from "./helpers";
+import { API, makeDocument, makeUser, openEditor, openEditorWithNetworkControl } from "./helpers";
 
 const editor = (page: Page) => page.locator(".ql-editor");
 /** Puts the caret at the end of the document. */
@@ -154,4 +154,92 @@ test("images are uploaded, resized, described, pasted, and hidden from everyone 
   const html = readFileSync(await (await download).path(), "utf8");
   expect(html.match(/src="data:image\/png;base64,/g)).toHaveLength(2);
   expect(html).toContain('alt="Sales chart"');
+});
+
+const cells = (page: Page) =>
+  editor(page)
+    .locator("tr")
+    .evaluateAll((rows: HTMLTableRowElement[]) =>
+      rows.map((row) => Array.from(row.cells, (cell) => cell.textContent)),
+    );
+
+test("tables: typing, Tab, new rows and columns, and two people changing the shape at once", async ({
+  browser,
+  request,
+}) => {
+  const ana = await makeUser(request, "Ana");
+  const ben = await makeUser(request, "Ben");
+  const id = await makeDocument(request, ana, [ben], "Numbers");
+  const a = await openEditor(browser, ana, id);
+  const other = await openEditorWithNetworkControl(browser, ben, id);
+  const b = other.page;
+
+  await toEnd(a);
+  await a.keyboard.press("Enter");
+  await a.keyboard.type("/table");
+  await a.keyboard.press("Enter");
+  await a.keyboard.type("Item");
+  await a.keyboard.press("Tab");
+  await a.keyboard.type("Cost");
+  await expect
+    .poll(() => cells(b))
+    .toEqual([
+      ["Item", "Cost", ""],
+      ["", "", ""],
+      ["", "", ""],
+    ]);
+
+  const bar = a.getByRole("toolbar", { name: "Table" });
+  await bar.getByRole("button", { name: "Delete column" }).click();
+  await a.keyboard.press("Shift+Tab"); // still in the table, one cell back
+  await expect
+    .poll(() => cells(b))
+    .toEqual([
+      ["Item", ""],
+      ["", ""],
+      ["", ""],
+    ]);
+
+  // Ben adds a row while cut off; Ana adds a column meanwhile.
+  await editor(b).locator("td").first().click();
+  other.goOffline();
+  await b
+    .getByRole("toolbar", { name: "Table" })
+    .getByRole("button", { name: "Row below" })
+    .click();
+  await editor(a).locator("td").first().click();
+  await bar.getByRole("button", { name: "Column right" }).click();
+  other.goOnline();
+  const square = Array.from({ length: 4 }, () => 3);
+  await expect.poll(async () => (await cells(a)).map((row) => row.length)).toEqual(square);
+  await expect.poll(() => cells(b)).toEqual(await cells(a));
+
+  // Several lines pasted into a cell stay in that cell.
+  const last = editor(a).locator("td").last();
+  await last.click();
+  await last.evaluate((cell) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "one\ntwo\nthree");
+    cell.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  });
+  await expect(editor(b).locator("td").last()).toHaveText("one two three");
+
+  // Selecting across cells and pressing Delete empties them; the table keeps its shape.
+  await editor(a).locator("td").first().click();
+  await a.keyboard.press("Home");
+  await editor(a)
+    .locator("td")
+    .nth(1)
+    .click({ modifiers: ["Shift"] });
+  await a.keyboard.press("Delete");
+  await expect.poll(async () => (await cells(b)).map((row) => row.length)).toEqual(square);
+  await expect(editor(b)).not.toContainText("Item");
+
+  // A reload shows the same table, with no "got out of step" reload along the way.
+  const before = await cells(a);
+  await a.reload();
+  await expect.poll(() => cells(a)).toEqual(before);
+  await expect(a.getByText("out of step")).toHaveCount(0);
 });
