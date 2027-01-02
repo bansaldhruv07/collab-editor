@@ -1373,3 +1373,262 @@
     opacity: 1;
   }
 }
+
+/* ---------- Folders in the sidebar ---------- */
+.cv-folders {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cv-folders-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.cv-folders ul,
+.cv-places,
+.cv-path,
+.cv-subfolders,
+.cv-homepanel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cv-folders .cv-navlink {
+  min-height: 34px;
+  padding-left: calc(12px + var(--depth, 0) * 14px);
+}
+.cv-folder-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cv-folders-note {
+  padding: 2px 12px;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+/* A long tree scrolls inside the sidebar instead of pushing the account off the screen. */
+.cv-sidebar .cv-nav {
+  min-height: 0;
+  flex: 0 1 auto;
+  overflow-y: auto;
+  margin-inline: -14px;
+  padding-inline: 14px;
+}
+.cv-sidebar .cv-nav > * {
+  flex-shrink: 0;
+}
+@media (min-width: 881px) {
+  /* Icons only: no tree, and nothing may clip the tooltips. */
+  .cv-collapsed .cv-folders {
+    display: none;
+  }
+  .cv-collapsed.cv-shell .cv-nav {
+    overflow: visible;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+
+/* ---------- Choosing a folder ---------- */
+.cv-places {
+  border: none;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-bottom: var(--space-4);
+}
+.cv-places label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2)
+    calc(var(--space-2) + var(--depth, 0) * 18px);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.cv-places label:hover {
+  background: var(--bg-hover);
+}
+.cv-places label:has(input:checked) {
+  background: var(--accent-subtle);
+}
+.cv-places span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cv-places svg {
+  flex-shrink: 0;
+}
+
+/* ---------- A folder's page ---------- */
+.cv-folderhead {
+  margin-bottom: var(--space-6);
+}
+.cv-path {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.cv-path li::after {
+  content: "/";
+  margin-inline: var(--space-2);
+}
+.cv-path a {
+  color: var(--text-muted);
+}
+.cv-folderhead-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+.cv-folderhead-row h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cv-folderhead .cv-actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.cv-foldermenu {
+  padding-inline: var(--space-3);
+}
+.cv-subfolders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+.cv-subfolders a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.cv-subfolders a:hover {
+  border-color: var(--accent-primary);
+  text-decoration: none;
+}
+.cv-subfolders svg {
+  grid-row: span 2;
+}
+.cv-subfolders span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.cv-subfolders small {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+/* ---------- Short lists on the dashboard ---------- */
+.cv-home {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+@media (max-width: 700px) {
+  .cv-home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.cv-homepanel {
+  min-width: 0;
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+.cv-homepanel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-2) var(--space-1);
+  font-size: var(--text-xs);
+}
+.cv-homepanel h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cv-homepanel li a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 7px var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+}
+.cv-homepanel li a:hover {
+  background: var(--bg-hover);
+  text-decoration: none;
+}
+.cv-homepanel li svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+.cv-homepanel li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cv-homepanel li small {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.cv-homeskel {
+  min-height: 150px;
+}
+.cv-homefail {
+  margin-bottom: var(--space-5);
+}
+.cv-listlabel {
+  margin-bottom: var(--space-3);
+}
+.cv-snippet {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+/* Equal shares, so titles and snippets line up from row to row. */
+.cv-list .cv-card-body:has(.cv-snippet) h3 {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.cv-list .cv-snippet {
+  flex: 2 1 0;
+  min-width: 0;
+  -webkit-line-clamp: 1;
+}
+.cv-badge + .cv-badge {
+  margin-left: var(--space-1);
+}
+@media (max-width: 640px) {
+  .cv-toolbar .cv-tabs {
+    overflow-x: auto;
+  }
+  .cv-toolbar .cv-tab {
+    flex-shrink: 0;
+  }
+}

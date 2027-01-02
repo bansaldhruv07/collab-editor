@@ -4,7 +4,16 @@ import { colorForId } from "../utils/docColor";
 import { timeAgo } from "../utils/relativeTime";
 import Avatar from "./ui/Avatar";
 import Menu from "./ui/Menu";
-import { IconCopy, IconDots, IconOpen, IconPencil, IconStar, IconTrash } from "./Icons";
+import {
+  IconArchive,
+  IconCopy,
+  IconDots,
+  IconFolder,
+  IconOpen,
+  IconPencil,
+  IconStar,
+  IconTrash,
+} from "./Icons";
 
 // Widths of the pretend text lines on the paper thumbnail, chosen from the id so each document looks a little different.
 function lineWidths(id) {
@@ -21,6 +30,8 @@ const DocumentCard = memo(function DocumentCard({
   onDelete,
   onRename,
   onDuplicate,
+  onMove,
+  onArchive,
   currentUserId,
   starred = false,
   onToggleStar,
@@ -79,7 +90,7 @@ const DocumentCard = memo(function DocumentCard({
         aria-label={starred ? `Remove ${document.title} from starred` : `Star ${document.title}`}
         onClick={(e) => {
           e.stopPropagation();
-          onToggleStar?.(document._id);
+          onToggleStar?.(document._id, !starred);
         }}
       >
         <IconStar width={16} height={16} />
@@ -105,6 +116,16 @@ const DocumentCard = memo(function DocumentCard({
             label: "Make a copy",
             icon: <IconCopy width={16} height={16} />,
             onSelect: () => onDuplicate(document._id),
+          },
+          isOwner && {
+            label: "Move to folder",
+            icon: <IconFolder width={16} height={16} />,
+            onSelect: () => onMove(document),
+          },
+          isOwner && {
+            label: document.archived ? "Unarchive" : "Archive",
+            icon: <IconArchive width={16} height={16} />,
+            onSelect: () => onArchive(document._id, !document.archived),
           },
           isOwner && {
             label: "Move to bin",
@@ -142,10 +163,12 @@ const DocumentCard = memo(function DocumentCard({
         ) : (
           <h3>{document.title}</h3>
         )}
+        {document.snippet && <p className="cv-snippet">{document.snippet}</p>}
         <div className="cv-meta">
           <Avatar name={ownerName} size={22} />
           <span>{timeAgo(document.updatedAt)}</span>
           {!isOwner && <span className="cv-badge">Shared</span>}
+          {document.archived && <span className="cv-badge">Archived</span>}
         </div>
       </div>
     </article>

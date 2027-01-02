@@ -1,18 +1,33 @@
 import api from "./api";
 import cache from "./cache";
+
+// Lists are kept for a short while so that going back and forth does not spend the API's request budget. Anything that
+// changes what a list would show calls this.
+const forgetLists = () => cache.invalidatePrefix("documents:");
+
+const cachedGet = async (key, url, forceRefresh) => {
+  if (!forceRefresh) {
+    const cached = cache.get(key);
+    if (cached) return cached;
+  }
+  const response = await api.get(url);
+  cache.set(key, response.data, 30000);
+  return response.data;
+};
 const getCollaborators = async (id) => {
   const response = await api.get(`/documents/${id}/collaborators`);
   return response.data;
 };
 const addCollaborator = async (id, email, role = "editor") => {
   const response = await api.post(`/documents/${id}/collaborators`, { email, role });
+  forgetLists();
   cache.invalidate(`document:${id}`);
   return response.data;
 };
 const changeRole = async (id, userId, role) => {
   const response = await api.patch(`/documents/${id}/collaborators/${userId}`, { role });
   cache.invalidate(`document:${id}`);
-  cache.invalidatePrefix("documents:list");
+  forgetLists();
   return response.data;
 };
 const createShareLink = async (id, terms) => {
@@ -29,7 +44,7 @@ const revokeShareLink = async (id, linkId) => {
 };
 const redeemShareLink = async (token) => {
   const response = await api.post("/share-links/redeem", { token });
-  cache.invalidatePrefix("documents:list");
+  forgetLists();
   return response.data;
 };
 const getAuditLog = async (id, options = {}) => {
@@ -39,28 +54,57 @@ const getAuditLog = async (id, options = {}) => {
 const removeCollaborator = async (id, userId) => {
   const response = await api.delete(`/documents/${id}/collaborators/${userId}`);
   cache.invalidate(`document:${id}`);
-  cache.invalidatePrefix("documents:list");
+  forgetLists();
   return response.data;
 };
 const getDocuments = async (options = {}) => {
-  const { search, page = 1, limit = 20, forceRefresh = false } = options;
-  const cacheKey = `documents:list:${search || ""}:${page}:${limit}`;
-  if (!forceRefresh && !search) {
-    const cached = cache.get(cacheKey);
-    if (cached) return cached;
-  }
+  const {
+    view = "all",
+    folder,
+    sort = "updatedAt",
+    search,
+    page = 1,
+    limit = 20,
+    forceRefresh = false,
+  } = options;
   const params = new URLSearchParams();
-  if (search) params.append("search", search);
-  if (page !== 1) params.append("page", page);
-  if (limit !== 20) params.append("limit", limit);
-  const url = `/documents${params.toString() ? `?${params}` : ""}`;
-  const response = await api.get(url);
-  if (!search) {
-    cache.set(cacheKey, response.data, 30000);
-  }
+  if (view !== "all") params.set("view", view);
+  if (folder) params.set("folder", folder);
+  if (sort !== "updatedAt") params.set("sort", sort);
+  if (search) params.set("search", search);
+  if (page !== 1) params.set("page", page);
+  if (limit !== 20) params.set("limit", limit);
+  const query = params.toString();
+  const url = `/documents${query ? `?${query}` : ""}`;
+  // What was typed a moment ago is not worth keeping.
+  if (search) return (await api.get(url)).data;
+  return cachedGet(`documents:list:${query}`, url, forceRefresh);
+};
+/** The dashboard's counts, short lists and recent activity. */
+const getHome = ({ forceRefresh = false } = {}) =>
+  cachedGet("documents:home", "/documents/home", forceRefresh);
+const setStar = async (id, starred) => {
+  const url = `/documents/${id}/star`;
+  const response = starred ? await api.put(url) : await api.delete(url);
+  forgetLists();
+  cache.invalidate(`document:${id}`);
+  return response.data;
+};
+/** Moves a document to a folder ({ folderId }) or archives it ({ archived }). */
+const organize = async (id, changes) => {
+  const response = await api.patch(`/documents/${id}/organize`, changes);
+  forgetLists();
+  cache.invalidate(`document:${id}`);
+  return response.data;
+};
+const importStars = async (ids) => {
+  const response = await api.post("/documents/stars/import", { ids });
+  forgetLists();
   return response.data;
 };
 const getDocument = async (id) => {
+  // Opening a document changes what "recently opened" shows.
+  forgetLists();
   const cacheKey = `document:${id}`;
   const cached = cache.get(cacheKey);
   if (cached) return cached;
@@ -73,23 +117,24 @@ const saveContent = async (id, content, htmlContent) => {
     content,
     htmlContent,
   });
+  forgetLists();
   cache.invalidate(`document:${id}`);
   return response.data;
 };
-const createDocument = async (title) => {
-  const response = await api.post("/documents", { title });
-  cache.invalidatePrefix("documents:list");
+const createDocument = async (title, folderId) => {
+  const response = await api.post("/documents", { title, folderId: folderId || undefined });
+  forgetLists();
   return response.data;
 };
 const updateTitle = async (id, title) => {
   const response = await api.patch(`/documents/${id}/title`, { title });
-  cache.invalidatePrefix("documents:list");
+  forgetLists();
   cache.invalidate(`document:${id}`);
   return response.data;
 };
 const deleteDocument = async (id) => {
   const response = await api.delete(`/documents/${id}`);
-  cache.invalidatePrefix("documents:list");
+  forgetLists();
   cache.invalidate(`document:${id}`);
   return response.data;
 };
@@ -120,11 +165,15 @@ const getActivity = async (id) => {
 const duplicateDocument = async (id) => {
   const response = await api.post(`/documents/${id}/duplicate`);
 
-  cache.invalidatePrefix("documents:list");
+  forgetLists();
   return response.data;
 };
 const documentService = {
   getDocuments,
+  getHome,
+  setStar,
+  organize,
+  importStars,
   getDocument,
   createDocument,
   updateTitle,
@@ -152,11 +201,12 @@ const documentService = {
   },
   restoreDocument: async (id) => {
     const response = await api.post(`/documents/${id}/restore`);
-    cache.invalidatePrefix("documents:list");
+    forgetLists();
     return response.data;
   },
   permanentDelete: async (id) => {
     const response = await api.delete(`/documents/${id}/permanent`);
+    forgetLists();
     return response.data;
   },
 };

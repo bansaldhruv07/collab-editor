@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { SocketProvider } from "./context/SocketContext";
+import { FoldersProvider } from "./context/FoldersContext";
 import { ToastProvider } from "./components/ui/Toast";
 import { ConfirmProvider } from "./components/ui/Confirm";
 import { LoadingState } from "./components/ui/States";
@@ -68,80 +69,82 @@ function App() {
     <ThemeProvider>
       <AuthProvider>
         <SocketProvider>
-          <ToastProvider>
-            <ConfirmProvider>
-              {}
-              <ErrorBoundary fullPage>
-                <BrowserRouter>
-                  <AppContent />
-                  <OfflineBanner />
-                  <Layout>
-                    <Suspense fallback={<PageLoader />}>
-                      <Routes>
-                        <Route path="/login" element={<LoginPage />} />
-                        <Route path="/register" element={<RegisterPage />} />
-                        <Route path="/join" element={<JoinPage />} />
-                        <Route
-                          path="/dashboard"
-                          element={
-                            <ProtectedRoute>
-                              {}
-                              <ErrorBoundary>
-                                <DashboardPage />
-                              </ErrorBoundary>
-                            </ProtectedRoute>
-                          }
-                        />
-                        <Route
-                          path="/document/:id"
-                          element={
-                            <ProtectedRoute>
-                              <ErrorBoundary>
-                                <EditorPage />
-                              </ErrorBoundary>
-                            </ProtectedRoute>
-                          }
-                        />
-                        <Route
-                          path="/profile"
-                          element={
-                            <ProtectedRoute>
-                              <ErrorBoundary>
-                                <ProfilePage />
-                              </ErrorBoundary>
-                            </ProtectedRoute>
-                          }
-                        />
-                        <Route
-                          path="/settings"
-                          element={
-                            <ProtectedRoute>
-                              <ErrorBoundary>
-                                <SettingsPage />
-                              </ErrorBoundary>
-                            </ProtectedRoute>
-                          }
-                        />
-                        <Route
-                          path="/trash"
-                          element={
-                            <ProtectedRoute>
-                              <ErrorBoundary>
-                                <TrashPage />
-                              </ErrorBoundary>
-                            </ProtectedRoute>
-                          }
-                        />
-                        <Route path="/playground" element={<PlaygroundPage />} />
-                        <Route path="/" element={<HomeRoute />} />
-                        <Route path="*" element={<NotFoundPage />} />
-                      </Routes>
-                    </Suspense>
-                  </Layout>
-                </BrowserRouter>
-              </ErrorBoundary>
-            </ConfirmProvider>
-          </ToastProvider>
+          <FoldersProvider>
+            <ToastProvider>
+              <ConfirmProvider>
+                {}
+                <ErrorBoundary fullPage>
+                  <BrowserRouter>
+                    <AppContent />
+                    <OfflineBanner />
+                    <Layout>
+                      <Suspense fallback={<PageLoader />}>
+                        <Routes>
+                          <Route path="/login" element={<LoginPage />} />
+                          <Route path="/register" element={<RegisterPage />} />
+                          <Route path="/join" element={<JoinPage />} />
+                          <Route
+                            path="/dashboard"
+                            element={
+                              <ProtectedRoute>
+                                {}
+                                <ErrorBoundary>
+                                  <DashboardPage />
+                                </ErrorBoundary>
+                              </ProtectedRoute>
+                            }
+                          />
+                          <Route
+                            path="/document/:id"
+                            element={
+                              <ProtectedRoute>
+                                <ErrorBoundary>
+                                  <EditorPage />
+                                </ErrorBoundary>
+                              </ProtectedRoute>
+                            }
+                          />
+                          <Route
+                            path="/profile"
+                            element={
+                              <ProtectedRoute>
+                                <ErrorBoundary>
+                                  <ProfilePage />
+                                </ErrorBoundary>
+                              </ProtectedRoute>
+                            }
+                          />
+                          <Route
+                            path="/settings"
+                            element={
+                              <ProtectedRoute>
+                                <ErrorBoundary>
+                                  <SettingsPage />
+                                </ErrorBoundary>
+                              </ProtectedRoute>
+                            }
+                          />
+                          <Route
+                            path="/trash"
+                            element={
+                              <ProtectedRoute>
+                                <ErrorBoundary>
+                                  <TrashPage />
+                                </ErrorBoundary>
+                              </ProtectedRoute>
+                            }
+                          />
+                          <Route path="/playground" element={<PlaygroundPage />} />
+                          <Route path="/" element={<HomeRoute />} />
+                          <Route path="*" element={<NotFoundPage />} />
+                        </Routes>
+                      </Suspense>
+                    </Layout>
+                  </BrowserRouter>
+                </ErrorBoundary>
+              </ConfirmProvider>
+            </ToastProvider>
+          </FoldersProvider>
         </SocketProvider>
       </AuthProvider>
     </ThemeProvider>

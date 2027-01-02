@@ -1310,3 +1310,8 @@ section.cv-card-panel {
 .cv-unread .cv-note {
   color: var(--text-secondary);
 }
+
+.cv-actions-end {
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}

@@ -103,8 +103,9 @@ function ordered(filter: Filter, sort: Sort, fields: string, skip: number, limit
 function describe(userId: string, marks: Marks, words: string[]) {
   return (document: LibraryDocument) => {
     const id = document._id.toString();
-    const ownerId = "name" in document.owner ? document.owner._id : document.owner;
-    const mine = ownerId.toString() === userId;
+    const { owner } = document;
+    const ownerId = owner && "name" in owner ? owner._id : owner;
+    const mine = ownerId?.toString() === userId;
     return {
       _id: id,
       title: document.title,

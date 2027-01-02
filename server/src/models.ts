@@ -96,7 +96,8 @@ export interface ActivityRecord {
 export interface LibraryDocument {
   _id: Types.ObjectId;
   title: string;
-  owner: Types.ObjectId | { _id: Types.ObjectId; name: string; email: string };
+  /** `null` if the owner's account no longer exists. */
+  owner: Types.ObjectId | { _id: Types.ObjectId; name: string; email: string } | null;
   folderId?: Types.ObjectId | null;
   archivedAt?: Date | null;
   plainText?: string;

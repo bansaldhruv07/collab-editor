@@ -55,6 +55,15 @@ export const IconSearch = make(
   </>,
 );
 export const IconPlus = make(<path d="M12 5v14M5 12h14" />);
+export const IconFolder = make(
+  <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
+);
+export const IconArchive = make(
+  <>
+    <path d="M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" />
+    <path d="M10 12h4" />
+  </>,
+);
 export const IconSun = make(
   <>
     <circle cx="12" cy="12" r="4" />

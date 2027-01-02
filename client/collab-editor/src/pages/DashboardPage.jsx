@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import useDebounce from "../hooks/useDebounce";
-import useStarred from "../hooks/useStarred";
-import retryWithBackoff from "../utils/retry";
+import useHome from "../hooks/useHome";
+import useLibrary from "../hooks/useLibrary";
+import importBrowserStars from "../utils/importBrowserStars";
 import { greetingFor } from "../utils/relativeTime";
 import { useAuth } from "../context/AuthContext";
+import { useFolders } from "../context/FoldersContext";
 import documentService from "../services/documentService";
 import DocumentCard from "../components/DocumentCard";
 import CountUp from "../components/CountUp";
+import FolderHeader from "../components/dashboard/FolderHeader";
+import HomePanels from "../components/dashboard/HomePanels";
+import MoveDialog from "../components/folders/MoveDialog";
 import Alert from "../components/ui/Alert";
 import Button from "../components/ui/Button";
 import { useConfirm } from "../components/ui/Confirm";
@@ -15,8 +20,10 @@ import Select from "../components/ui/Select";
 import { EmptyState } from "../components/ui/States";
 import Tabs from "../components/ui/Tabs";
 import {
+  IconArchive,
   IconDocs,
   IconFlask,
+  IconFolder,
   IconGrid,
   IconList,
   IconPlus,
@@ -32,39 +39,37 @@ import "../styles/app.css";
 
 const VIEWS = [
   { id: "all", label: "All" },
+  { id: "recent", label: "Recent" },
+  { id: "starred", label: "Starred" },
   { id: "mine", label: "Mine" },
   { id: "shared", label: "Shared with me" },
-  { id: "starred", label: "Starred" },
+  { id: "archived", label: "Archived" },
 ];
-const SORTS = {
-  updated: {
-    label: "Last edited",
-    compare: (a, b) => new Date(b.updatedAt) - new Date(a.updatedAt),
-  },
-  created: { label: "Newest", compare: (a, b) => new Date(b.createdAt) - new Date(a.createdAt) },
-  title: { label: "Title A to Z", compare: (a, b) => a.title.localeCompare(b.title) },
-};
-
+const SORTS = [
+  { value: "updatedAt", label: "Last edited" },
+  { value: "createdAt", label: "Newest" },
+  { value: "title", label: "Title A to Z" },
+];
 const emptyCopy = {
   all: ["Nothing here yet", "Start a document, or open the sample to see what Converge can do."],
+  recent: ["Nothing opened yet", "The documents you open are listed here, latest first."],
+  starred: ["No starred documents", "Hover a document and press the star to keep it close."],
   mine: ["You have not created anything yet", "Documents you own show up here."],
   shared: [
     "Nothing has been shared with you",
     "When someone invites you, or you open an invite link, their document appears here.",
   ],
-  starred: ["No starred documents", "Hover a document and press the star to keep it close."],
+  archived: ["Nothing archived", "Archive a document to keep it without having it in your way."],
+  folder: ["This folder is empty", "Make a document here, or move one in from its options menu."],
 };
 
 function DashboardPage() {
-  const [documents, setDocuments] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [pagination, setPagination] = useState(null);
-  const [currentPage, setCurrentPage] = useState(1);
   const [showTemplatePicker, setShowTemplatePicker] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
-  const [sort, setSort] = useState("updated");
+  const [moving, setMoving] = useState(null);
+  const [sort, setSort] = useState("updatedAt");
+  const [paging, setPaging] = useState({ list: "", page: 1 });
   const [layout, setLayout] = useState(() => {
     try {
       return localStorage.getItem("converge.layout") === "list" ? "list" : "grid";
@@ -74,59 +79,57 @@ function DashboardPage() {
   });
   const searchRef = useRef(null);
   const [params, setParams] = useSearchParams();
-  const view = VIEWS.some((v) => v.id === params.get("view")) ? params.get("view") : "all";
+  const folderId = params.get("folder");
+  const view =
+    !folderId && VIEWS.some((v) => v.id === params.get("view")) ? params.get("view") : "all";
   const { addToast } = useToast();
   const confirm = useConfirm();
-  const debouncedSearch = useDebounce(searchQuery, 400);
+  const search = useDebounce(searchQuery, 400).trim();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { starred, toggle: toggleStar } = useStarred(user?._id);
+  const { folders, status: foldersStatus, reload: reloadFolders } = useFolders();
 
+  // A different list starts at its first page.
+  const list = JSON.stringify([view, folderId, sort, search]);
+  const page = paging.list === list ? paging.page : 1;
+  const goToPage = (next) => setPaging({ list, page: next });
+
+  const {
+    documents,
+    pagination,
+    loading,
+    error,
+    reload: reloadList,
+    setDocuments,
+  } = useLibrary({
+    view,
+    folder: folderId,
+    // "Recent" has its own order: latest opened first.
+    sort: view === "recent" ? "updatedAt" : sort,
+    search,
+    page,
+  });
+  const home = useHome(!folderId);
+  const folder = folders.find((f) => f._id === folderId);
+  const missingFolder = Boolean(folderId) && foldersStatus === "ready" && !folder;
+
+  const reloadHome = home.reload;
+  const refresh = useCallback(() => {
+    reloadList();
+    reloadHome();
+    reloadFolders();
+  }, [reloadList, reloadHome, reloadFolders]);
+
+  useEffect(() => setSearchQuery(""), [folderId]);
+
+  // Stars kept by an earlier release in this browser move to the account.
   useEffect(() => {
-    setCurrentPage(1);
-  }, [debouncedSearch]);
-
-  const fetchDocuments = useCallback(
-    async (forceRefresh = false) => {
-      try {
-        setLoading(true);
-        setError("");
-        const data = await retryWithBackoff(
-          () =>
-            documentService.getDocuments({
-              search: debouncedSearch || undefined,
-              page: currentPage,
-              limit: 60,
-              forceRefresh,
-            }),
-          {
-            maxAttempts: 3,
-            retryOn: (e) => {
-              const status = e.response?.status;
-              return !status || status >= 500;
-            },
-            onRetry: (attempt) => setError(`Connection issue. Retrying... (${attempt}/3)`),
-          },
-        );
-        setDocuments(data.documents);
-        setPagination(data.pagination);
-        setError("");
-      } catch {
-        setError(
-          navigator.onLine
-            ? "Failed to load documents. Please refresh the page."
-            : "You are offline. Your documents will load when you reconnect.",
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    [debouncedSearch, currentPage],
-  );
-
-  useEffect(() => {
-    fetchDocuments();
-  }, [fetchDocuments]);
+    importBrowserStars(user?._id)
+      .then((moved) => moved && refresh())
+      .catch(() => {
+        // Kept in the browser, and tried again next time.
+      });
+  }, [user?._id, refresh]);
 
   useEffect(() => {
     if (localStorage.getItem("showOnboarding") === "true") {
@@ -159,12 +162,7 @@ function DashboardPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const setView = (next) => {
-    const p = new URLSearchParams(params);
-    if (next === "all") p.delete("view");
-    else p.set("view", next);
-    setParams(p);
-  };
+  const setView = (next) => setParams(next === "all" ? {} : { view: next });
   const chooseLayout = (next) => {
     setLayout(next);
     try {
@@ -177,7 +175,7 @@ function DashboardPage() {
   const handleCreate = async (template) => {
     try {
       const title = template.id === "blank" ? "Untitled Document" : template.name;
-      const newDoc = await documentService.createDocument(title);
+      const newDoc = await documentService.createDocument(title, folderId);
       if (template.content && template.id !== "blank") {
         await documentService.saveContent(newDoc._id, template.content, template.htmlContent);
       }
@@ -187,6 +185,21 @@ function DashboardPage() {
       addToast("Failed to create document", "error");
     }
   };
+
+  /** Does something to a document, says how it went, and brings every list up to date. */
+  const change = useCallback(
+    async (work, done, failed) => {
+      try {
+        await work();
+        if (done) addToast(done, "success");
+      } catch {
+        addToast(failed, "error");
+      }
+      refresh();
+    },
+    [addToast, refresh],
+  );
+
   const handleDelete = useCallback(
     async (id) => {
       const sure = await confirm({
@@ -196,64 +209,51 @@ function DashboardPage() {
         danger: true,
       });
       if (!sure) return;
-      try {
-        await documentService.deleteDocument(id);
-        setDocuments((prev) => prev.filter((doc) => doc._id !== id));
-        addToast("Moved to the recycle bin", "success");
-      } catch {
-        addToast("Failed to delete document", "error");
-      }
+      await change(
+        () => documentService.deleteDocument(id),
+        "Moved to the recycle bin",
+        "Failed to delete document",
+      );
     },
-    [addToast, confirm],
+    [change, confirm],
   );
   const handleRename = useCallback(
-    async (id, title) => {
-      // Optimistic: show the new name at once, put the old one back if the server says no.
-      const before = documents.find((d) => d._id === id)?.title;
+    (id, title) => {
+      // Optimistic: show the new name at once; the reload puts the old one back if the server says no.
       setDocuments((prev) => prev.map((d) => (d._id === id ? { ...d, title } : d)));
-      try {
-        await documentService.updateTitle(id, title);
-        addToast("Document renamed", "success");
-      } catch {
-        setDocuments((prev) => prev.map((d) => (d._id === id ? { ...d, title: before } : d)));
-        addToast("Failed to rename document", "error");
-      }
+      return change(
+        () => documentService.updateTitle(id, title),
+        "Document renamed",
+        "Failed to rename document",
+      );
     },
-    [addToast, documents],
+    [change, setDocuments],
   );
   const handleDuplicate = useCallback(
-    async (id) => {
-      try {
-        const copy = await documentService.duplicateDocument(id);
-        setDocuments((prev) => [{ ...copy, owner: user }, ...prev]);
-        addToast("Made a copy", "success");
-      } catch {
-        addToast("Failed to duplicate document", "error");
-      }
-    },
-    [addToast, user],
+    (id) =>
+      change(
+        () => documentService.duplicateDocument(id),
+        "Made a copy",
+        "Failed to duplicate document",
+      ),
+    [change],
   );
-
-  const ownerOf = (doc) => doc.owner?._id ?? doc.owner;
-  const counts = useMemo(() => {
-    const mine = documents.filter((d) => ownerOf(d) === user?._id).length;
-    return {
-      all: documents.length,
-      mine,
-      shared: documents.length - mine,
-      starred: documents.filter((d) => starred.has(d._id)).length,
-    };
-  }, [documents, starred, user?._id]);
-
-  const visible = useMemo(() => {
-    const filtered = documents.filter((d) => {
-      if (view === "mine") return ownerOf(d) === user?._id;
-      if (view === "shared") return ownerOf(d) !== user?._id;
-      if (view === "starred") return starred.has(d._id);
-      return true;
-    });
-    return filtered.sort(SORTS[sort].compare);
-  }, [documents, view, sort, starred, user?._id]);
+  const handleStar = useCallback(
+    (id, starred) => {
+      setDocuments((prev) => prev.map((d) => (d._id === id ? { ...d, starred } : d)));
+      return change(() => documentService.setStar(id, starred), "", "Could not save the star");
+    },
+    [change, setDocuments],
+  );
+  const handleArchive = useCallback(
+    (id, archived) =>
+      change(
+        () => documentService.organize(id, { archived }),
+        archived ? "Archived" : "Back in your documents",
+        archived ? "Could not archive it" : "Could not bring it back",
+      ),
+    [change],
+  );
 
   const firstName = (user?.name || "there").split(" ")[0];
   const today = new Date().toLocaleDateString("en-US", {
@@ -261,59 +261,83 @@ function DashboardPage() {
     month: "long",
     day: "numeric",
   });
-  const editedToday = documents.filter(
-    (d) => Date.now() - new Date(d.updatedAt).getTime() < 86_400_000,
-  ).length;
+  const summary = home.data?.summary;
+  const kind = folderId ? "folder" : view;
+  const showPanels = kind === "all" && !searchQuery && page === 1;
+  const canCreate = ["all", "mine", "folder"].includes(kind);
+
+  if (missingFolder) {
+    return (
+      <div className="cv-page">
+        <EmptyState
+          icon={<IconFolder />}
+          title="That folder does not exist"
+          actions={<Button onClick={() => navigate("/dashboard")}>All documents</Button>}
+        >
+          It may have been deleted. Its documents are still in your library.
+        </EmptyState>
+      </div>
+    );
+  }
 
   return (
     <>
       <ProgressBar loading={loading} />
       <div className="cv-page">
-        <header className="cv-hero">
-          <div>
-            <span className="cv-eyebrow">{today}</span>
-            <h1>
-              {greetingFor(new Date().getHours())}, <em>{firstName}</em>
-            </h1>
-            <p>
-              {documents.length === 0 && !loading
-                ? "A blank desk. Make something, or open the sample to look around."
-                : `${String(editedToday)} edited in the last day. Pick up where you left off.`}
-            </p>
-          </div>
-          <div className="cv-actions cv-hero-actions">
-            <Button onClick={() => setShowTemplatePicker(true)}>
-              <IconPlus width={16} height={16} /> New document
-            </Button>
-            <Button variant="secondary" onClick={() => navigate("/playground")}>
-              <IconFlask width={16} height={16} /> Try the playground
-            </Button>
-          </div>
-        </header>
+        {folderId ? (
+          <FolderHeader folderId={folderId} onNewDocument={() => setShowTemplatePicker(true)} />
+        ) : (
+          <>
+            <header className="cv-hero">
+              <div>
+                <span className="cv-eyebrow">{today}</span>
+                <h1>
+                  {greetingFor(new Date().getHours())}, <em>{firstName}</em>
+                </h1>
+                <p>
+                  {summary &&
+                    (summary.all === 0
+                      ? "A blank desk. Make something, or open the sample to look around."
+                      : `${String(summary.editedToday)} edited in the last day. Pick up where you left off.`)}
+                </p>
+              </div>
+              <div className="cv-actions cv-hero-actions">
+                <Button onClick={() => setShowTemplatePicker(true)}>
+                  <IconPlus width={16} height={16} /> New document
+                </Button>
+                <Button variant="secondary" onClick={() => navigate("/playground")}>
+                  <IconFlask width={16} height={16} /> Try the playground
+                </Button>
+              </div>
+            </header>
 
-        <section className="cv-stats stagger" aria-label="Your library at a glance">
-          <div className="cv-stat" style={{ "--i": 0 }}>
-            <b>
-              <CountUp value={pagination?.total ?? counts.all} />
-            </b>
-            <span>documents</span>
-          </div>
-          <div className="cv-stat" style={{ "--i": 1, "--stat-tint": "var(--teal-subtle)" }}>
-            <b>
-              <CountUp value={counts.shared} />
-            </b>
-            <span>shared with you</span>
-          </div>
-          <div className="cv-stat" style={{ "--i": 2, "--stat-tint": "var(--warning-bg)" }}>
-            <b>
-              <CountUp value={counts.starred} />
-            </b>
-            <span>starred</span>
-          </div>
-        </section>
+            <section className="cv-stats stagger" aria-label="Your library at a glance">
+              <div className="cv-stat" style={{ "--i": 0 }}>
+                <b>
+                  <CountUp value={summary?.all ?? 0} />
+                </b>
+                <span>documents</span>
+              </div>
+              <div className="cv-stat" style={{ "--i": 1, "--stat-tint": "var(--teal-subtle)" }}>
+                <b>
+                  <CountUp value={summary?.shared ?? 0} />
+                </b>
+                <span>shared with you</span>
+              </div>
+              <div className="cv-stat" style={{ "--i": 2, "--stat-tint": "var(--warning-bg)" }}>
+                <b>
+                  <CountUp value={summary?.starred ?? 0} />
+                </b>
+                <span>starred</span>
+              </div>
+            </section>
+          </>
+        )}
 
         <div className="cv-toolbar">
-          <Tabs label="Which documents to show" tabs={VIEWS} value={view} onChange={setView} />
+          {!folderId && (
+            <Tabs label="Which documents to show" tabs={VIEWS} value={view} onChange={setView} />
+          )}
           <label className="cv-field">
             <IconSearch width={16} height={16} />
             <input
@@ -321,20 +345,23 @@ function DashboardPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search titles and text"
+              placeholder={folderId ? "Search this folder" : "Search titles and text"}
               aria-label="Search documents"
+              maxLength={200}
             />
             <span className="cv-kbd" aria-hidden="true">
               /
             </span>
           </label>
           <span className="cv-spacer" />
-          <Select
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-            aria-label="Sort documents"
-            options={Object.entries(SORTS).map(([value, { label }]) => ({ value, label }))}
-          />
+          {view !== "recent" && (
+            <Select
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              aria-label="Sort documents"
+              options={SORTS}
+            />
+          )}
           <div className="cv-segment" role="group" aria-label="Layout">
             <button
               type="button"
@@ -355,9 +382,18 @@ function DashboardPage() {
           </div>
         </div>
 
+        {showPanels && (
+          <HomePanels
+            data={home.data}
+            failed={home.failed}
+            userId={user?._id}
+            onRetry={home.reload}
+          />
+        )}
+
         <Alert message={error}>
           {error && (
-            <Button variant="ghost" size="sm" onClick={() => fetchDocuments(true)}>
+            <Button variant="ghost" size="sm" onClick={reloadList}>
               Try again
             </Button>
           )}
@@ -371,65 +407,78 @@ function DashboardPage() {
           </div>
         )}
 
-        {!loading && visible.length === 0 && !error && (
+        {!loading && documents.length === 0 && !error && (
           <EmptyState
-            icon={searchQuery ? <IconSearch /> : <IconDocs />}
-            title={emptyCopy[searchQuery ? "all" : view][0]}
+            icon={
+              search ? (
+                <IconSearch />
+              ) : kind === "folder" ? (
+                <IconFolder />
+              ) : kind === "archived" ? (
+                <IconArchive />
+              ) : (
+                <IconDocs />
+              )
+            }
+            title={search ? "No matches" : emptyCopy[kind][0]}
             actions={
-              !searchQuery &&
-              view !== "shared" && (
+              !search &&
+              canCreate && (
                 <>
                   <Button onClick={() => setShowTemplatePicker(true)}>
                     <IconPlus width={16} height={16} /> Create a document
                   </Button>
-                  <Button variant="secondary" onClick={() => handleCreate(sampleDocument)}>
-                    <IconStar width={16} height={16} /> Try a sample document
-                  </Button>
+                  {kind !== "folder" && (
+                    <Button variant="secondary" onClick={() => handleCreate(sampleDocument)}>
+                      <IconStar width={16} height={16} /> Try a sample document
+                    </Button>
+                  )}
                 </>
               )
             }
           >
-            {searchQuery ? `No documents match "${searchQuery}".` : emptyCopy[view][1]}
+            {search ? `No documents match "${search}".` : emptyCopy[kind][1]}
           </EmptyState>
         )}
 
-        {!loading && visible.length > 0 && (
-          <div
-            className={layout === "list" ? "cv-list" : "cv-grid"}
-            key={`${view}-${layout}-${sort}`}
-          >
-            {visible.map((doc, index) => (
-              <DocumentCard
-                key={doc._id}
-                index={index}
-                document={doc}
-                onDelete={handleDelete}
-                onRename={handleRename}
-                onDuplicate={handleDuplicate}
-                currentUserId={user?._id}
-                starred={starred.has(doc._id)}
-                onToggleStar={toggleStar}
-              />
-            ))}
-          </div>
+        {!loading && documents.length > 0 && (
+          <>
+            {showPanels && <h2 className="cv-label cv-listlabel">All documents</h2>}
+            <div
+              className={layout === "list" ? "cv-list" : "cv-grid"}
+              key={`${kind}-${layout}-${sort}`}
+            >
+              {documents.map((doc, index) => (
+                <DocumentCard
+                  key={doc._id}
+                  index={index}
+                  document={doc}
+                  onDelete={handleDelete}
+                  onRename={handleRename}
+                  onDuplicate={handleDuplicate}
+                  onMove={setMoving}
+                  onArchive={handleArchive}
+                  currentUserId={user?._id}
+                  starred={doc.starred}
+                  onToggleStar={handleStar}
+                />
+              ))}
+            </div>
+          </>
         )}
 
         {pagination && pagination.pages > 1 && (
           <nav className="cv-actions cv-pager" aria-label="Pages">
-            <Button
-              variant="secondary"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            >
+            <Button variant="secondary" disabled={page === 1} onClick={() => goToPage(page - 1)}>
               Previous
             </Button>
             <span>
-              Page {currentPage} of {pagination.pages}
+              Page {page} of {pagination.pages}
             </span>
             <Button
               variant="secondary"
-              disabled={currentPage === pagination.pages}
-              onClick={() => setCurrentPage((p) => Math.min(pagination.pages, p + 1))}
+              disabled={page >= pagination.pages}
+              onClick={() => goToPage(page + 1)}
             >
               Next
             </Button>
@@ -438,6 +487,18 @@ function DashboardPage() {
       </div>
       {showTemplatePicker && (
         <TemplatePicker onClose={() => setShowTemplatePicker(false)} onSelect={handleCreate} />
+      )}
+      {moving && (
+        <MoveDialog
+          name={moving.title}
+          current={moving.folderId}
+          onClose={() => setMoving(null)}
+          onMove={async (target) => {
+            await documentService.organize(moving._id, { folderId: target });
+            addToast("Moved", "success");
+            refresh();
+          }}
+        />
       )}
       {showOnboarding && <Onboarding onComplete={() => setShowOnboarding(false)} />}
     </>

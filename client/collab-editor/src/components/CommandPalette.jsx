@@ -3,7 +3,18 @@ import { useNavigate } from "react-router-dom";
 import documentService from "../services/documentService";
 import Dialog from "./ui/Dialog";
 import Spinner from "./ui/Spinner";
-import { IconDocs, IconFlask, IconGear, IconHome, IconPlus, IconSearch, IconUser } from "./Icons";
+import {
+  IconArchive,
+  IconClock,
+  IconDocs,
+  IconFlask,
+  IconGear,
+  IconHome,
+  IconPlus,
+  IconSearch,
+  IconStar,
+  IconUser,
+} from "./Icons";
 
 const COMMANDS = [
   {
@@ -18,6 +29,27 @@ const COMMANDS = [
     label: "Go to Dashboard",
     Icon: IconHome,
     to: "/dashboard",
+    category: "Navigation",
+  },
+  {
+    id: "go-recent",
+    label: "Show recent documents",
+    Icon: IconClock,
+    to: "/dashboard?view=recent",
+    category: "Navigation",
+  },
+  {
+    id: "go-starred",
+    label: "Show starred documents",
+    Icon: IconStar,
+    to: "/dashboard?view=starred",
+    category: "Navigation",
+  },
+  {
+    id: "go-archive",
+    label: "Show the archive",
+    Icon: IconArchive,
+    to: "/dashboard?view=archived",
     category: "Navigation",
   },
   {
@@ -43,33 +75,41 @@ const COMMANDS = [
   },
 ];
 
-/** Jump to a document or a page from anywhere (Ctrl+K). */
+const lastEdited = (doc) =>
+  `Last edited ${new Date(doc.updatedAt).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  })}`;
+
+/** Jump to a document or a page from anywhere (Ctrl+K). With nothing typed it offers what you opened last. */
 function CommandPalette({ onClose }) {
   const [query, setQuery] = useState("");
-  const [documents, setDocuments] = useState([]);
+  // `searched` says whether these answer typed words or are the recently opened ones.
+  const [answer, setAnswer] = useState({ searched: false, documents: [] });
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!query.trim()) {
-      setDocuments([]);
-      setLoading(false);
-      return undefined;
-    }
+    const words = query.trim();
     let cancelled = false;
     setLoading(true);
-    const timer = setTimeout(async () => {
-      try {
-        const data = await documentService.getDocuments({ search: query, limit: 5 });
-        if (cancelled) return;
-        setDocuments(data.documents);
-      } catch {
-        if (!cancelled) setDocuments([]);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }, 200);
+    const timer = setTimeout(
+      async () => {
+        try {
+          const data = await documentService.getDocuments(
+            words ? { search: words, limit: 6 } : { view: "recent", limit: 5 },
+          );
+          if (cancelled) return;
+          setAnswer({ searched: Boolean(words), documents: data.documents });
+        } catch {
+          if (!cancelled) setAnswer({ searched: Boolean(words), documents: [] });
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+      },
+      words ? 200 : 0,
+    );
     return () => {
       cancelled = true;
       clearTimeout(timer);
@@ -80,19 +120,18 @@ function CommandPalette({ onClose }) {
     const commands = COMMANDS.filter((c) =>
       c.label.toLowerCase().includes(query.trim().toLowerCase()),
     );
+    // Recently opened documents must not pose as results while a search is on its way, nor the other way round.
+    const documents = answer.searched === Boolean(query.trim()) ? answer.documents : [];
     const found = documents.map((doc) => ({
       id: doc._id,
       label: doc.title,
       Icon: IconDocs,
-      subtitle: `Last edited ${new Date(doc.updatedAt).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-      })}`,
+      subtitle: `${doc.archived ? "Archived · " : ""}${doc.snippet || lastEdited(doc)}`,
       to: `/document/${doc._id}`,
-      category: "Documents",
+      category: query.trim() ? "Documents" : "Recent",
     }));
     return [...found, ...commands];
-  }, [documents, query]);
+  }, [answer, query]);
 
   useEffect(() => setSelected(0), [results]);
 

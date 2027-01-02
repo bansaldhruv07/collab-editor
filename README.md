@@ -16,7 +16,9 @@ Built with React, Quill, Node, Express, Socket.IO and MongoDB, with its own oper
 
 **Documents**
 
-- Templates, search, recycle bin (emptied after 30 days).
+- Templates, recycle bin (emptied after 30 days).
+- Folders up to five levels deep, stars, recently opened and an archive. Folders and the archive organise your own documents; they change nothing for the people you share with.
+- Search titles and text, matching parts of words, from the dashboard or from anywhere with the command palette.
 - Outline of headings, focus mode, three page widths, word count and reading time.
 - Export as plain text, Markdown, HTML or Quill Delta JSON.
 
@@ -91,6 +93,8 @@ npm run dev -w collab-editor                   # terminal 2: app on http://local
 
 Versions used to be stored inside each document and now have their own collection. The server moves them when it starts, before accepting requests, and removes the old copy only after finding every version in the new place. **Back up the database before the first start.** A release from before this change will not show the moved versions.
 
+Search now reads a plain-text copy of each document. The server fills it in at start-up for documents that do not have it, without changing when they were edited.
+
 ## Checks
 
 ```bash
@@ -108,7 +112,10 @@ All routes except register and login need `Authorization: Bearer <token>`.
 | --- | --- |
 | `POST /api/auth/register`, `POST /api/auth/login` | Create an account, sign in |
 | `GET`, `PUT`, `DELETE /api/users/me`; `PUT /api/users/me/password` | Your account |
-| `GET /api/documents` (`search`, `page`, `limit` up to 100, `sort`), `POST /api/documents` | List, create |
+| `GET /api/documents` (`view`, `folder`, `search`, `sort`, `page`, `limit` up to 100), `POST /api/documents` (`title`, `folderId`) | List, create |
+| `GET /api/documents/home` | Dashboard counts, short lists and recent activity |
+| `PUT`, `DELETE .../star`; `PATCH .../organize` (`folderId`, `archived`); `POST /api/documents/stars/import` | Stars, folder, archive |
+| `GET`, `POST /api/folders`; `PATCH`, `DELETE /api/folders/:id` | Your folders |
 | `GET /api/documents/:id`; `PATCH .../title`; `PUT .../content`; `POST .../duplicate` | One document |
 | `DELETE /api/documents/:id`; `GET /api/documents/trash`; `POST .../restore`; `DELETE .../permanent` | Recycle bin |
 | `GET`, `POST .../versions`; `GET`, `PATCH .../versions/:versionId`; `POST .../versions/:versionId/restore` | History |

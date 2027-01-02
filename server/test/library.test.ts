@@ -307,6 +307,21 @@ describe("the library", () => {
       expect((await api("patch", `/documents/${first}/organize`, ana, {})).status).toBe(400);
     });
 
+    it("still lists a document whose owner's account is missing", async () => {
+      const orphan = await newDoc(ana, "Orphan");
+      await share(orphan, ana, ben);
+      const model = Document as unknown as {
+        collection: { updateOne(filter: object, update: object): Promise<unknown> };
+        findById(id: string): Promise<{ _id: unknown; owner: unknown }>;
+      };
+      const { _id, owner } = await model.findById(orphan);
+      const nobody = loadServerModule("mongoose") as { Types: { ObjectId: new () => unknown } };
+      await model.collection.updateOne({ _id }, { $set: { owner: new nobody.Types.ObjectId() } });
+      expect(await titles(ben)).toContain("Orphan");
+      await model.collection.updateOne({ _id }, { $set: { owner } });
+      await api("delete", `/documents/${orphan}`, ana);
+    });
+
     it("sorts on the server", async () => {
       await newDoc(ana, "apple");
       expect(await titles(ana, "?sort=title")).toEqual(["apple", "First", "Second"]);

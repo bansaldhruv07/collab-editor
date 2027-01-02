@@ -4,10 +4,13 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import NotificationBell from "./NotificationBell";
 import Logo from "./Logo";
+import SidebarFolders from "./folders/SidebarFolders";
 import Avatar from "./ui/Avatar";
 import IconButton from "./ui/IconButton";
 import Menu from "./ui/Menu";
 import {
+  IconArchive,
+  IconClock,
   IconDocs,
   IconFlask,
   IconGear,
@@ -73,14 +76,30 @@ function Layout({ children }) {
 
   if (hasOwnChrome(location.pathname, Boolean(user))) return children;
 
-  const view = new URLSearchParams(location.search).get("view") || "all";
+  const params = new URLSearchParams(location.search);
   const onDashboard = location.pathname === "/dashboard";
+  const folderId = onDashboard ? params.get("folder") : null;
+  // Inside a folder, none of the library views is the current one.
+  const view = folderId ? null : params.get("view") || "all";
+  const newDocumentPath = folderId ? `/dashboard?folder=${folderId}&new=1` : "/dashboard?new=1";
   const items = [
     {
       to: "/dashboard",
       label: "All documents",
       icon: IconDocs,
       current: onDashboard && view === "all",
+    },
+    {
+      to: "/dashboard?view=recent",
+      label: "Recent",
+      icon: IconClock,
+      current: onDashboard && view === "recent",
+    },
+    {
+      to: "/dashboard?view=starred",
+      label: "Starred",
+      icon: IconStar,
+      current: onDashboard && view === "starred",
     },
     {
       to: "/dashboard?view=mine",
@@ -95,10 +114,10 @@ function Layout({ children }) {
       current: onDashboard && view === "shared",
     },
     {
-      to: "/dashboard?view=starred",
-      label: "Starred",
-      icon: IconStar,
-      current: onDashboard && view === "starred",
+      to: "/dashboard?view=archived",
+      label: "Archive",
+      icon: IconArchive,
+      current: onDashboard && view === "archived",
     },
     {
       to: "/trash",
@@ -129,7 +148,7 @@ function Layout({ children }) {
         <button
           type="button"
           className="cv-newbtn"
-          onClick={() => navigate("/dashboard?new=1")}
+          onClick={() => navigate(newDocumentPath)}
           {...tip("New document")}
         >
           <IconPlus />
@@ -151,6 +170,7 @@ function Layout({ children }) {
               <span className="cv-sidebar-text">{label}</span>
             </button>
           ))}
+          <SidebarFolders activeId={folderId} />
           <span className="cv-nav-label">Explore</span>
           <button
             type="button"
