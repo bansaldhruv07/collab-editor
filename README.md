@@ -11,7 +11,10 @@ Built with React, Quill, Node, Express, Socket.IO and MongoDB, with its own oper
 **Writing together**
 
 - Live editing with other people's cursors and selections, presence avatars and typing indicators.
-- Every edit is saved as you type. Edits made while offline are kept in the open tab and merged when the connection returns (they are not kept if the tab is closed first).
+- Every edit is sent as you type. The header says **Saved** only once it is written to the database, and offers **Retry** if writing fails.
+- Typing that has not reached the server is kept on your device. It survives a reload, a closed tab, a restart or an expired sign-in, and is merged when you next open the document. If it cannot be merged (you lost edit access, or most of the text was deleted meanwhile), you can save your version as a new document or download it. The app itself still needs the network to load.
+- That copy holds the document's text, and stays on the device until it is sent, discarded or 30 days old, **even after you sign out**.
+- People typing at the same spot get their words side by side, not mixed letter by letter.
 - Undo takes back only your own changes.
 
 **Formatting**
@@ -32,6 +35,7 @@ Built with React, Quill, Node, Express, Socket.IO and MongoDB, with its own oper
 **History**
 
 - Automatic versions while you type (at most one every 5 minutes), named versions, a text comparison with the current document, and restore that keeps the replaced text.
+- A live activity feed for each document: who edited it, named or restored a version, and added or changed people.
 
 **Sharing**
 

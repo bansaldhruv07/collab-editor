@@ -1,6 +1,6 @@
 # ADR 0007: Real-time protocol and session lifecycle
 
-**Status:** accepted · **Date:** 2026-11-23 · **Builds on:** ADR 0003, 0005, 0006
+**Status:** accepted, amended 2027-01-03 (see the end) · **Date:** 2026-11-23 · **Builds on:** ADR 0003, 0005, 0006
 
 ## Context
 The sync engine (ADR 0006) is pure: it decides how edits merge but knows nothing about sockets or databases. This decision is
@@ -68,7 +68,25 @@ how it is wired into the server and the browser, and what happens when networks 
 - **A persistent operation log now:** that is milestone M4. Today a session is rebuilt from the last saved text, which is why a server restart discards unsent client edits.
 
 ## Consequences
-- A server restart or a gap longer than 60 s gives a new session, and clients with unsent edits lose them (they are told). Fixing that needs the client to store its pending edit locally.
+- A server restart or a gap longer than 60 s gives a new session, and clients with unsent edits lose them (they are told). Fixing that needs the client to store its pending edit locally. *Done: see the amendment.*
 - Sessions are per process. Two server instances cannot share a document; M6 introduces one-sequencer-per-document routing.
 - While a session is idle, a REST content write goes to MongoDB but the next joiner is served the in-memory session. M4 must route or remove that REST route.
 - A document over the size cap (possible only through that REST route, up to 10 MB) cannot be opened for editing; joiners see "unavailable".
+
+## Amendment: keeping unsent work (2027-01-03)
+
+Replaces the last sentence of decision 6, and the first consequence above.
+
+19. **Unacknowledged work is copied to the device** (IndexedDB), with the document as the server had it. The copy is removed once the server has everything in it, and dropped after 30 days.
+20. **A new session merges it.** The client first sends `sync:recover` with its old client id. The server answers with the number of the last edit it took from that id and retires the id, so a message still on its way cannot add the same text twice. The client transforms only the rest past what others did. If part of a large paste arrived, most of a long document was deleted, or the person can no longer edit, the work is offered as a copy instead of merged.
+21. **The server remembers what each tab got in.** The operation log carries the client's sequence number, and the document stores the last one for its 200 most recent tabs (`appliedSeqs`, never sent to anyone). It is an added field: old documents need no migration.
+22. **"Saved" means in the database.** `sync:state` carries `savedRevision`, `sync:saved` moves it forward, `sync:save-failed` reports a write that failed, and `sync:flush` asks for another attempt.
+
+| Event | Direction | Meaning |
+|---|---|---|
+| `sync:saved` | server to room | Edits up to `revision` are in the database |
+| `sync:save-failed` | server to room | Writing failed; it will be retried |
+| `sync:flush` | client to server | "Write now" (writers only) |
+| `sync:recover` | both ways | How far did this old client id get? (writers only) |
+
+The section-lock events were removed: nothing acted on them.

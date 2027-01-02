@@ -4,9 +4,8 @@ Kept honest on purpose. Updated at every milestone; finalized in M10.
 
 | Area | Issue | Impact | Planned |
 |---|---|---|---|
-| Sync | The editor uses the OT engine and 5 real-browser tests pass, but formatting races, version restore, the reload safety net and long outages have no browser test yet | Unknown UI-level bugs | M9 (more e2e) |
+| Sync | The reload safety net (the editor and engine disagreeing) has no browser test | Unknown UI-level bugs | later |
 | Sync engine | The fuzz now covers newlines, headings, embeds, duplicate/reordered/dropped messages and tiny history windows, but not: lists/tables/indent attributes on specific lines, very large documents, or real sockets/browsers | Coverage gap | M3 (Playwright), M6 (load test) |
-| Sync engine | A client that falls behind the history window must reload and its **unsent edits are lost** | Possible user-visible loss after a long offline period | M3 decides the offline UX (queue, diff-and-reapply, or warn) |
 | Tooling (laptop) | Long test runs can report absurd durations (a 20,000-scenario fuzz showed 17 and 55 minutes) because **the dev laptop entered Modern Standby mid-run**; the Windows event log (Kernel-Power events 506/507) shows the sleep windows matching the slow runs. Not an engine problem. | Wall-clock timings and test timeouts are meaningless across a sleep | Keep the machine awake for benchmark runs and check the standby log afterwards (see BENCHMARKS.md, method) |
 | Server | Single process: presence, save timers and rate-limit counters live in memory | Cannot run two instances | M6 |
 | Server | After a hard crash (`kill -9`, power cut) edits accepted in the last ~200 ms are lost; a graceful stop (SIGTERM) loses nothing. The log lives in the same database as the documents | Up to ~200 ms of typing; a lost database needs backups | design choice, see ADR 0008; revisit with M6 numbers |
@@ -15,12 +14,12 @@ Kept honest on purpose. Updated at every milestone; finalized in M10.
 | Client | 38 React-Compiler advisory lint warnings (state set in effects, etc.) | Style/perf, not bugs | M3/M9 as pages are rewritten |
 | Dependencies | `quill` advisory "XSS via HTML export" (low). The app never calls Quill's HTML-export API | Not reachable here | Revisit on Quill update |
 | Auth | JWT lives 7 days in `localStorage`, no refresh/revocation | Stolen token stays valid | M10 (M5 added roles and rate limits, not token revocation) |
-| Version restore | After a restore, the open editor may not refresh (unverified in a browser) | Possible stale text | M4 |
 | Platform | Docker and Redis are not installed on the dev machine: `docker-compose.yml` is UNVERIFIED | | run yourself |
 | Client | After a reconnect following a half-open network, the first retry can take up to the 8 s connect timeout before the next attempt, so "back online" may take ~10 s | Slower recovery on bad networks | tune with real-world data |
-| Client | Closing or reloading the tab while offline loses the unsent edits (a warning is shown, but nothing is stored locally) | Possible data loss | store the pending edit in IndexedDB (M4/M9) |
+| Client | Unsent work is copied to the device with the document's text, unencrypted, and stays there after signing out until it is sent, discarded or 30 days old | Readable by someone with the same browser profile, which matters on a shared computer | offer to discard it at sign-out |
+| Client | No service worker: a tab closed while offline cannot be reopened until the network is back (the unsent work is kept) | No offline start | later |
+| Client | Without the Web Locks API (a non-HTTPS address other than localhost) a second tab may take over the first tab's unsent work | The first tab is told its changes were not accepted and offered them as a copy | serve over HTTPS |
 | Client | The `doc-error` codes `not-joined` and `invalid` are now ignored by the page (the sync session re-joins), so a persistent join failure would show as "Connecting..." rather than an error | Confusing state | add a retry limit and message |
-| Server | An empty session is kept 60 s, then dropped; a client returning after that (or after a server restart) gets a new session and its unsent edits are discarded, with a notice | Possible loss of edits typed during a long outage | store the pending edit client-side (IndexedDB), M4/M9 |
 | Tests | The real-transport chaos test is timing-dependent: a seed fixes the chaos decisions, not the real scheduling, so a failure may not reproduce exactly | Possible flakiness | keep the stats in the failure message; rerun with the printed seed |
 | Server | The first `sync:state` is not backpressure-checked (only live broadcasts are) | A very slow client could receive a large snapshot into a long buffer | M6 |
 | Client | The 8 s acknowledgement timer assumes the server answers within 8 s even when busy; a slow server causes a duplicate send (harmless: the server drops it) and an extra catch-up | Extra traffic under overload | tune with load numbers (M6) |
