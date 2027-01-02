@@ -275,7 +275,7 @@ test("expired sign-in: the editor says so instead of showing 'offline' for ever"
   const id = await makeDocument(request, alice, [], "x");
   const { page, goOffline, goOnline } = await openEditorWithNetworkControl(browser, alice, id);
   goOffline();
-  await expect(page.getByText("Offline, edits kept")).toBeVisible();
+  await expect(page.getByText("Reconnecting, edits kept")).toBeVisible();
   const gone = await request.delete(`${API}/users/me`, {
     headers: { Authorization: `Bearer ${alice.token}` },
     data: { password: "password123" },

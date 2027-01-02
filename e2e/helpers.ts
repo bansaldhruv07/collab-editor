@@ -99,9 +99,15 @@ export async function openEditorWithNetworkControl(
       void ws.close();
       return;
     }
-    ws.connectToServer();
+    const server = ws.connectToServer();
     ws.onClose(() => note("page-side socket closed"));
-    open.push({ close: () => void ws.close() });
+    // Both ends: closing only the page's leaves the server believing the person is still there until its ping times out.
+    open.push({
+      close: () => {
+        void ws.close();
+        void server.close();
+      },
+    });
   });
   await openDocument(page, documentId);
   return {

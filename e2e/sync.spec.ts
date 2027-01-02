@@ -155,14 +155,14 @@ test.describe("real-time sync in real browsers", () => {
     const b = await openEditor(browser, bob, id);
 
     goOffline();
-    await expect(a.getByText("Offline, edits kept")).toBeVisible();
+    await expect(a.getByText("Reconnecting, edits kept")).toBeVisible();
     await a.locator(".ql-editor").click();
     await a.keyboard.press("Control+End");
     await a.keyboard.type(" [typed offline]", { delay: 15 });
     await b.locator(".ql-editor").click();
     await b.keyboard.press("Control+Home");
     await b.keyboard.type("[typed online] ", { delay: 15 });
-    await expect(a.getByText("Offline, edits kept")).toBeVisible(); // still offline, nothing lost
+    await expect(a.getByText("Reconnecting, edits kept")).toBeVisible(); // still cut off, nothing lost
 
     goOnline();
     // The first reconnect attempt after the cut hangs until the client's 8 s connect timeout, then the next succeeds.
