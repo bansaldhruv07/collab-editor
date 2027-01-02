@@ -48,10 +48,10 @@ function EditorPage() {
       return "normal";
     }
   });
-  const [headerHeight, setHeaderHeight] = useState(56);
-  const headerRef = useCallback((node) => {
+  const [topHeight, setTopHeight] = useState(56);
+  const topRef = useCallback((node) => {
     if (!node || typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(() => setHeaderHeight(node.offsetHeight));
+    const observer = new ResizeObserver(() => setTopHeight(node.offsetHeight));
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
@@ -146,42 +146,49 @@ function EditorPage() {
       <ProgressBar loading={loading} />
       <div
         className={classes.filter(Boolean).join(" ")}
-        style={{ "--nav-height": `${headerHeight}px` }}
+        style={{ "--nav-height": `${topHeight}px` }}
       >
-        <EditorHeader
-          headerRef={headerRef}
-          title={document?.title ?? ""}
-          canRename={isOwner}
-          onRename={live.renameDocument}
-          status={live.status}
-          onRetry={live.retrySave}
-          canEdit={canEdit}
-          words={stats.words}
-          people={activeUsers}
-          panel={panel}
-          onTogglePanel={togglePanel}
-          showOutline={showOutline}
-          onToggleOutline={() => setShowOutline((on) => !on)}
-          pageWidth={pageWidth}
-          onCyclePageWidth={cyclePageWidth}
-          onFocusMode={() => setFocusMode(true)}
-          onExport={() => setDialog("export")}
-          onShare={() => setDialog("share")}
-        />
+        {/* One block that stays put while the page scrolls: a warning nobody sees is no warning. */}
+        <div ref={topRef} className="cv-edtop">
+          <EditorHeader
+            title={document?.title ?? ""}
+            canRename={isOwner}
+            onRename={live.renameDocument}
+            status={live.status}
+            onRetry={live.retrySave}
+            canEdit={canEdit}
+            words={stats.words}
+            people={activeUsers}
+            panel={panel}
+            onTogglePanel={togglePanel}
+            showOutline={showOutline}
+            onToggleOutline={() => setShowOutline((on) => !on)}
+            pageWidth={pageWidth}
+            onCyclePageWidth={cyclePageWidth}
+            onFocusMode={() => setFocusMode(true)}
+            onExport={() => setDialog("export")}
+            onShare={() => setDialog("share")}
+          />
+          <div className="cv-notices">
+            {live.status === "signedOut" && (
+              <div className="cv-signedout" role="alert">
+                <span>
+                  Your sign-in has ended, so changes are no longer being saved. Copy anything you
+                  still need before signing in again.
+                </span>
+                <Button size="sm" onClick={signInAgain}>
+                  Sign in again
+                </Button>
+              </div>
+            )}
 
-        {live.status === "signedOut" && (
-          <div className="cv-signedout" role="alert">
-            <span>
-              Your sign-in has ended, so changes are no longer being saved. Copy anything you still
-              need before signing in again.
-            </span>
-            <Button size="sm" onClick={signInAgain}>
-              Sign in again
-            </Button>
+            <UnsentNotice
+              items={live.unsent}
+              title={document?.title}
+              onDiscard={live.discardUnsent}
+            />
           </div>
-        )}
-
-        <UnsentNotice items={live.unsent} title={document?.title} onDiscard={live.discardUnsent} />
+        </div>
 
         <div className={`editor-workspace${canEdit ? "" : " is-view-only"}`}>
           <Editor

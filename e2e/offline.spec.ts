@@ -112,6 +112,33 @@ test("someone who lost edit access while offline can keep their words as a new d
   await expect.poll(() => documentText(page)).toBe("agreed text and a late idea");
 });
 
+test("the notice about unsent words stays in sight and usable down a long page", async ({
+  browser,
+  request,
+}) => {
+  const alice = await makeUser(request, "Alice");
+  const bob = await makeUser(request, "Bob");
+  const id = await makeDocument(request, alice, [bob], "line\n".repeat(80));
+  const { page, goOffline, goOnline } = await openEditorWithNetworkControl(browser, bob, id);
+
+  goOffline();
+  await expect(offlineBadge(page)).toBeVisible();
+  await typeAtEnd(page, " and a late idea");
+  await stored(page);
+  await request.patch(`${API}/documents/${id}/collaborators/${String(bob.record._id)}`, {
+    headers: auth(alice),
+    data: { role: "viewer" },
+  });
+  goOnline();
+
+  const notice = page.getByRole("alert").filter({ hasText: "You can no longer edit" });
+  await expect(notice).toBeInViewport({ timeout: 30_000 });
+  // A side panel opens beside the document, and must not lie over the notice's buttons.
+  await page.getByRole("button", { name: "Activity", exact: true }).click();
+  await notice.getByRole("button", { name: "Discard" }).click({ timeout: 5_000 });
+  await expect(page.getByRole("alertdialog")).toContainText("Discard these changes?");
+});
+
 test("two people formatting the same words at once end with the same formatting", async ({
   browser,
   request,

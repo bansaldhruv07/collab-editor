@@ -23,7 +23,6 @@ import {
 
 /** The editor's top bar. On a narrow screen the panel and export buttons move into the "More" menu. */
 function EditorHeader({
-  headerRef,
   title,
   canRename,
   onRename,
@@ -48,7 +47,7 @@ function EditorHeader({
   const themeLabel = `Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`;
 
   return (
-    <nav ref={headerRef} className="cv-edheader cv-focus-hide" aria-label="Document">
+    <nav className="cv-edheader cv-focus-hide" aria-label="Document">
       <div className="cv-edheader-left">
         <IconButton
           label="Back to dashboard"

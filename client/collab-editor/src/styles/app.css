@@ -839,6 +839,26 @@
   gap: var(--space-2);
 }
 
+/* The header and any warnings under it. Panels and the toolbar sit below both. */
+.cv-edtop {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+}
+.cv-notices {
+  max-height: 40vh;
+  overflow-y: auto;
+  /* The warning tints are see-through, and the document scrolls underneath. */
+  background: var(--bg-surface);
+}
+/* In focus mode the hidden header must not take clicks from the page under it. */
+.cv-focus .cv-edtop {
+  pointer-events: none;
+}
+.cv-focus .cv-notices {
+  pointer-events: auto;
+}
+
 /* Editor header. It wraps onto more rows instead of squeezing or hiding the controls. */
 .cv-edheader {
   position: sticky;
