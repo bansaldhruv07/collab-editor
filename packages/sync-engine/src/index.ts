@@ -1,5 +1,6 @@
 export { SyncClient, MAX_EDIT_BYTES, type ClientOptions, type ReceiveOutcome } from "./client.js";
 export { changeBetween, MAX_DIFF_LENGTH } from "./diff.js";
+export { ORDERED_ID_MARK } from "./ties.js";
 export { splitDelta, jsonBytes, type EditBudget } from "./split.js";
 export { ServerDocument, DEFAULT_MAX_DOCUMENT_BYTES, type ServerOptions } from "./server.js";
 export {

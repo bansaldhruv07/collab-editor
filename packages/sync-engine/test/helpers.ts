@@ -115,6 +115,8 @@ export interface NetworkOptions {
   historyLimit?: number;
   /** A tiny budget makes clients cut their edits into many pieces. */
   maxEditBytes?: number;
+  /** Start of each client's id, by position. Clients whose ids start with "~" break ties between themselves. */
+  prefixes?: readonly string[];
 }
 
 /**
@@ -132,6 +134,7 @@ export class Network {
   /** How many times an edit had to be rebased after the server forgot its base revision. */
   rebases = 0;
   readonly #budget: { maxEditBytes?: number };
+  readonly #prefixes: readonly string[];
 
   constructor(clientCount: number, options: NetworkOptions | DeltaJSON = {}) {
     const opts: NetworkOptions = "ops" in options ? { start: options } : options;
@@ -141,11 +144,12 @@ export class Network {
       ...(opts.historyLimit === undefined ? {} : { historyLimit: opts.historyLimit }),
     });
     this.#budget = opts.maxEditBytes === undefined ? {} : { maxEditBytes: opts.maxEditBytes };
+    this.#prefixes = opts.prefixes ?? [];
     this.clients = Array.from(
       { length: clientCount },
       (_, i) =>
         new SyncClient({
-          clientId: `c${String(i)}`,
+          clientId: `${this.#prefixes[i] ?? ""}c${String(i)}`,
           revision: 0,
           content: start,
           ...this.#budget,
@@ -238,7 +242,7 @@ export class Network {
     this.toServer[index]?.splice(0);
     this.toClient[index]?.splice(0);
     this.clients[index] = new SyncClient({
-      clientId: `c${String(index)}r${String(this.reloads)}`,
+      clientId: `${this.#prefixes[index] ?? ""}c${String(index)}r${String(this.reloads)}`,
       revision,
       content,
       ...this.#budget,
@@ -288,6 +292,15 @@ export class Network {
 }
 
 /**
+ * Which clients order ties by id, varied by seed: none (the server's order alone), all, or a mixture as during an
+ * upgrade, when some tabs still run the earlier release.
+ */
+const prefixesFor = (seed: number, clientCount: number): string[] =>
+  Array.from({ length: clientCount }, (_, i) =>
+    seed % 3 === 1 || (seed % 3 === 2 && (seed + i) % 2 === 0) ? "~" : "",
+  );
+
+/**
  * One reproducible scenario over a reliable-but-unordered network: random edits and random deliveries,
  * then everything is delivered. Returns "" when all agree, else a description of the disagreement.
  * To replay a fuzz failure, call this with the printed seed, client count and step count.
@@ -299,7 +312,10 @@ export function runScenario(
   maxEditBytes?: number,
 ): string {
   const rng = mulberry32(seed);
-  const net = new Network(clientCount, maxEditBytes === undefined ? {} : { maxEditBytes });
+  const net = new Network(clientCount, {
+    prefixes: prefixesFor(seed, clientCount),
+    ...(maxEditBytes === undefined ? {} : { maxEditBytes }),
+  });
   for (let step = 0; step < steps; step++) {
     const index = Math.floor(rng() * clientCount);
     const roll = rng();
@@ -332,6 +348,7 @@ export function runChaosScenario(
   const rng = mulberry32(seed);
   const net = new Network(clientCount, {
     historyLimit,
+    prefixes: prefixesFor(seed, clientCount),
     ...(maxEditBytes === undefined ? {} : { maxEditBytes }),
   });
   for (let step = 0; step < steps; step++) {

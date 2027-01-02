@@ -13,6 +13,7 @@ import {
   type Limits,
 } from "./delta.js";
 import { jsonBytes } from "./split.js";
+import { goesFirst, transformPast } from "./ties.js";
 import type { ClientOp, DeltaJSON, ReceiveResult, RejectReason, ServerOp } from "./types.js";
 
 export interface ServerOptions {
@@ -171,8 +172,12 @@ export class ServerDocument {
     const concurrent = this.#history.slice(op.baseRevision - this.#oldestBase);
     if (baseLength(edit) > this.#lengthAt(concurrent)) return rejected("invalid-delta");
 
-    // The edits already ordered by the server win ties, so each one is `first` in the transform.
-    const transformed = concurrent.reduce((acc, entry) => entry.delta.transform(acc, true), edit);
+    // Edits already ordered by the server win formatting clashes. Who goes first at an insert tie is `goesFirst`'s call.
+    const transformed = concurrent.reduce(
+      (acc, entry) =>
+        transformPast(acc, entry.delta, goesFirst(op.clientId, entry.op.clientId), true),
+      edit,
+    );
     const growth = lengthChange(transformed);
     if (growth > 0 && this.#content.length() + growth > this.#maxDocumentLength) {
       return rejected("too-large");

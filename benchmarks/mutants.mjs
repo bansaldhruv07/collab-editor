@@ -49,16 +49,28 @@ const mutants = [
     "isPrimitive(v)",
   ],
   [
-    "server tie-break flipped",
+    "server lets the later edit win formatting",
     "src/server.ts",
-    "entry.delta.transform(acc, true)",
-    "entry.delta.transform(acc, false)",
+    "goesFirst(op.clientId, entry.op.clientId), true)",
+    "goesFirst(op.clientId, entry.op.clientId), false)",
+  ],
+  [
+    "server ignores the id order at insert ties",
+    "src/server.ts",
+    "goesFirst(op.clientId, entry.op.clientId), true)",
+    "false, true)",
+  ],
+  [
+    "ties ordered by id without the mark",
+    "src/ties.ts",
+    "clientId.startsWith(ORDERED_ID_MARK) &&",
+    "",
   ],
   [
     "client buffer not adjusted",
     "src/client.ts",
-    "adjustedBuffer = remote.transform(buffer, true);",
-    "adjustedBuffer = buffer;",
+    "const adjusted = transformPast(delta, remote, oursFirst, true);",
+    "const adjusted = delta;",
   ],
   [
     "rebase keeps old base revision",

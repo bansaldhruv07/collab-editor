@@ -17,9 +17,12 @@
    Mitigation: the table holds 10,000 clients by default, and a returning client uses a new `clientId` per page load.
 5. **Bounded history window** (default 1,000 edits). A client based on an older revision gets `resync-required` and reloads the
    document. Rejected: unbounded history (memory grows forever); persistent history is M4's job.
-6. **Ties go to the edit the server ordered first.** In the server this is `earlier.transform(incoming, true)`; in the client it
-   is `remote.transform(pending, true)`. Both sides must use the same rule or clients and the server disagree. A mutation sweep
-   (`benchmarks/mutants.mjs`, which applies one deliberate bug at a time and reruns the suite) shows the suite kills it.
+6. **Two rules for ties, both applied identically on server and client** (`ties.ts`). *Formatting* the same characters: the
+   edit the server ordered first wins. *Inserting* at the same spot: the id that sorts first goes first, for ids that start
+   with `~`; any other pair keeps the server's order. Server order alone (the first design) interleaved the letters of two
+   people typing at one spot, because one person's second letter could lose to the other's first. The mark keeps a tab
+   still running the earlier release, which knows only server order, in agreement with everyone else. A mutation sweep
+   (`benchmarks/mutants.mjs`) checks that the suite notices when the two sides use different rules.
 7. **Resend repeats the original bytes.** The client keeps what it first sent (`sent`) separately from the version adjusted for
    remote edits (`adjusted`). Sending the adjusted one with the old `baseRevision` double-transforms it. Found while reviewing the
    design against the spec, before any test existed, and locked in with a regression test.

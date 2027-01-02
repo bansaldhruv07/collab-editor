@@ -1,4 +1,4 @@
-import { SyncClient, fingerprintJSON, jsonBytes } from "@converge/sync-engine";
+import { ORDERED_ID_MARK, SyncClient, fingerprintJSON, jsonBytes } from "@converge/sync-engine";
 
 /**
  * Connects one document's editor to the server's sync protocol. No React and no Quill in here, so it can be
@@ -164,8 +164,9 @@ export class SyncSession {
     this.#afterCatchUp = null;
     this.#clearAckTimer();
     this.#client = new SyncClient({
-      // A new id every time: the server remembers ids, and reusing one would make it ignore us.
-      clientId: `${this.#baseClientId}-${String(this.#generation)}`,
+      // A new id every time: the server remembers ids, and reusing one would make it ignore us. The mark keeps words
+      // typed at the same spot from interleaving (see ORDERED_ID_MARK).
+      clientId: `${ORDERED_ID_MARK}${this.#baseClientId}-${String(this.#generation)}`,
       revision: message.revision,
       content: message.content,
     });

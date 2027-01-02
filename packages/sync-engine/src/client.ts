@@ -8,6 +8,7 @@ import {
   toJSON,
 } from "./delta.js";
 import { jsonBytes, splitDelta, type EditBudget } from "./split.js";
+import { goesFirst, transformPast } from "./ties.js";
 import type { ClientOp, ClientState, DeltaJSON, ServerOp } from "./types.js";
 
 export interface ClientOptions {
@@ -169,18 +170,20 @@ export class SyncClient {
   }
 
   #receiveRemote(op: ServerOp): ReceiveOutcome {
-    // The server ordered this edit before our pending ones, so it wins ties (priority true for it).
+    // The server ordered this edit before our pending ones, so it wins formatting clashes. At an insert tie `goesFirst`
+    // decides, the same way the server will when our edit reaches it.
     // Everything is computed first and committed only if the result fits, so a bad edit changes nothing.
+    const oursFirst = goesFirst(this.clientId, op.clientId);
     let remote = toDelta(op.delta);
     let adjustedInflight: Delta | undefined;
     if (this.#inflight) {
       const inflight = this.#inflight.adjusted;
-      adjustedInflight = remote.transform(inflight, true);
-      remote = inflight.transform(remote, false);
+      adjustedInflight = transformPast(inflight, remote, oursFirst, true);
+      remote = transformPast(remote, inflight, !oursFirst, false);
     }
     const adjustedBuffer = this.#buffer.map(({ delta, bytes }) => {
-      const adjusted = remote.transform(delta, true);
-      remote = delta.transform(remote, false);
+      const adjusted = transformPast(delta, remote, oursFirst, true);
+      remote = transformPast(remote, delta, !oursFirst, false);
       // Transforming can only add a few skips, far inside the margin below the message limit.
       return { delta: adjusted, bytes };
     });

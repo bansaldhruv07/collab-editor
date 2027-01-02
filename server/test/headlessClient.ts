@@ -105,7 +105,7 @@ export class HeadlessClient {
     this.states += 1;
     this.sessionId = message.sessionId;
     this.client = new SyncClient({
-      clientId: `${this.clientId}-${String(this.states)}`,
+      clientId: `~${this.clientId}-${String(this.states)}`,
       revision: message.revision,
       content: message.content,
     });

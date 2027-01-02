@@ -76,22 +76,13 @@ test.describe("real-time sync in real browsers", () => {
     }
     await Promise.all(plan.map(({ page, word }) => page.keyboard.type(word, { delay: 30 })));
 
-    // Ben and Cat type at the same spot, so their letters may interleave (the words are not promised to stay whole).
-    // What is promised: everyone has the same text, and no keystroke is lost or doubled.
-    const letters = (text: string) => Array.from(text).sort().join("");
-    await expect
-      .poll(
-        async () => {
-          const texts = await Promise.all(pages.map(documentText));
-          return texts.every((text) => text === texts[0])
-            ? letters(texts[0] ?? "")
-            : texts.join(" | ");
-        },
-        { timeout: 15_000, intervals: [200, 300, 500] },
-      )
-      .toBe(letters(`one two three${plan.map(({ word }) => word).join("")}`));
-    // Ann typed somewhere else, so that word is untouched by the other two.
-    expect(await documentText(annPage)).toContain("AAAA-one two three");
+    // Ben and Cat type at the same spot: their words must both survive whole, not letter by letter in turn.
+    const text = await expectAllEqual(
+      pages,
+      plan.map(({ word }) => word),
+    );
+    // Nothing lost or doubled: which of Ben and Cat comes first depends on their ids, the length does not.
+    expect(text).toHaveLength("AAAA-one two three-BBBB-CCCC".length);
   });
 
   test("undo takes back only my own typing, never someone else's", async ({ browser, request }) => {

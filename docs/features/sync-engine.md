@@ -64,8 +64,10 @@ That square is **one transform step**. Both routes reach the same text. Whenever
 transformed against each other, the result must satisfy this "square closes" property. It is the rule the tests check.
 
 **Ties.** What if both insert at exactly the same spot? Someone must go first, otherwise the two copies pick
-different orders. The rule is simple and fixed: **the edit the server received first goes first.** The server decides
-the order, so there is exactly one answer.
+different orders. The rule is fixed: **the person whose id sorts first goes first.** Going by arrival order instead
+would be just as consistent, but when two people type at one spot their letters would mix, because each letter could
+win or lose on its own. (A tab running an earlier release has no marked id, and with it the server's order decides.)
+Where two people format the same characters, the edit the server received first wins.
 
 ## 4. Why a server decides the order (the sequencer)
 
@@ -127,7 +129,7 @@ edits so they still make sense. The client's own edit comes back from the server
    3. `seq` above the next expected value: **gap**, rejected (the client lost an earlier edit and must resync).
    4. `baseRevision` greater than the server revision or negative: **invalid**.
    5. `baseRevision` older than the retained history window: **resync required** (send the full document).
-   6. Transform the delta against every `ServerOp` after `baseRevision`, in order, where the **already-ordered op wins ties**.
+   6. Transform the delta against every `ServerOp` after `baseRevision`, in order, where the already-ordered op wins formatting clashes and `goesFirst` orders inserts at the same spot.
    7. If the transformed edit does not fit the document (retains or deletes past its end): **invalid**.
    8. Otherwise apply it, add it to history as revision `r+1`, and report it.
 5. **Client receive** of a server op with revision `n`:
