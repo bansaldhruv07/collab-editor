@@ -6,7 +6,7 @@ import {
   type DeltaJSON,
 } from "@converge/sync-engine";
 import { DocumentModel } from "../models.js";
-import { discardAfter, flushLog, readTail } from "../oplog.js";
+import { discardAfter, flushLog, readTail, type LogEntry } from "../oplog.js";
 import { flushSave, type Saver } from "../persistence.js";
 
 /**
@@ -31,6 +31,32 @@ export interface Session {
   clientOwners: Map<string, string>;
   /** Rendered HTML for the version preview; only trusted when it was produced at the current revision. */
   html: string;
+  /** `logSeq` when the session was loaded, which is its revision 0. */
+  firstSeq: number;
+  /** The latest revision whose edits are in the database. */
+  savedRevision: number;
+  /** The last edit applied for each recent client id, least recently active first. Saved with the document. */
+  applied: Map<string, AppliedSeq>;
+}
+
+export interface AppliedSeq {
+  userId: string;
+  seq: number;
+}
+
+/** How many editing tabs the document remembers. One that returns after that many others is treated as new. */
+export const MAX_APPLIED_SEQS = 200;
+
+export function rememberApplied(
+  applied: Session["applied"],
+  clientId: string,
+  entry: AppliedSeq,
+): void {
+  if (clientId === RESERVED_CLIENT_ID) return;
+  applied.delete(clientId); // re-insert so this one becomes the most recent
+  applied.set(clientId, entry);
+  const oldest = applied.keys().next();
+  if (applied.size > MAX_APPLIED_SEQS && !oldest.done) applied.delete(oldest.value);
 }
 
 /** How long an empty session stays in memory. Long enough to ride out a dropped connection or a laptop lid. */
@@ -42,6 +68,22 @@ const CLOSE_RETRY_MS = 5000;
 /** Used by the server for edits it makes itself (a version restore). No client may use it. */
 export const RESERVED_CLIENT_ID = "server";
 const MAX_CLAIMED_CLIENT_IDS = 10_000;
+
+/** The owner of an id that has been retired: no user has an empty id, so nothing more is accepted from it. */
+const RETIRED = "";
+
+/**
+ * For a tab that is gone and whose unsent work is about to be sent again by another: how far its edits got, after
+ * which nothing more is taken from it, so a message still on its way cannot add the same text a second time.
+ * `null` if the id belongs to someone else.
+ */
+export function retireClient(session: Session, clientId: string, userId: string): number | null {
+  const record = session.applied.get(clientId);
+  const owner = record?.userId ?? session.clientOwners.get(clientId);
+  if (owner !== undefined && owner !== userId && owner !== RETIRED) return null;
+  session.clientOwners.set(clientId, RETIRED);
+  return record?.seq ?? 0;
+}
 
 /**
  * The engine identifies who sent an edit by `clientId` alone and trusts it. If any user could send any id, they could
@@ -97,7 +139,7 @@ async function recoverContent(
   documentId: string,
   stored: string,
   snapshotSeq: number,
-): Promise<{ content: DeltaJSON; logSeq: number }> {
+): Promise<{ content: DeltaJSON; logSeq: number; replayed: LogEntry[] }> {
   const snapshot = parseStoredContent(stored);
   const { entries, droppedAfter } = await readTail(documentId, snapshotSeq);
   let content = snapshot;
@@ -125,7 +167,11 @@ async function recoverContent(
     );
     await discardAfter(documentId, lastGood);
   }
-  return { content: endWithNewline(content), logSeq: lastGood };
+  return {
+    content: endWithNewline(content),
+    logSeq: lastGood,
+    replayed: entries.slice(0, usable),
+  };
 }
 
 export class SessionStore {
@@ -173,11 +219,24 @@ export class SessionStore {
 
   async #read(documentId: string): Promise<Session> {
     const record = await DocumentModel.findById(documentId).select(
-      "content htmlContent snapshotSeq",
+      "content htmlContent snapshotSeq +appliedSeqs",
     );
     if (!record) throw new Error("document not found");
     const snapshotSeq = record.snapshotSeq ?? 0;
-    const { content, logSeq } = await recoverContent(documentId, record.content, snapshotSeq);
+    const { content, logSeq, replayed } = await recoverContent(
+      documentId,
+      record.content,
+      snapshotSeq,
+    );
+    const applied: Session["applied"] = new Map();
+    for (const { clientId, userId, seq } of record.appliedSeqs ?? []) {
+      rememberApplied(applied, clientId, { userId, seq });
+    }
+    for (const { clientId, userId, clientSeq } of replayed) {
+      if (clientSeq !== undefined) {
+        rememberApplied(applied, clientId, { userId, seq: clientSeq });
+      }
+    }
     const doc = new ServerDocument({ content });
     const session: Session = {
       id: randomUUID(),
@@ -188,6 +247,9 @@ export class SessionStore {
       logSeq,
       clientOwners: new Map(),
       html: record.htmlContent,
+      firstSeq: logSeq,
+      savedRevision: 0,
+      applied,
     };
     this.#loaded.set(documentId, session);
     return session;

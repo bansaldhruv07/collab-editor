@@ -97,6 +97,19 @@ export class SyncClient {
   }
 
   /**
+   * The unacknowledged edit, for keeping a copy outside this object: its number, the edit as it applies to the current
+   * revision, and how many further pieces of typing are waiting behind it. `null` when everything is acknowledged.
+   */
+  get pending(): { seq: number; delta: DeltaJSON; waiting: number } | null {
+    if (!this.#inflight) return null;
+    return {
+      seq: this.#inflight.seq,
+      delta: toJSON(this.#inflight.adjusted),
+      waiting: this.#buffer.length,
+    };
+  }
+
+  /**
    * The user typed. Returns the edit to send now, or `null` if one is already in flight (it will be buffered).
    * A very large edit is cut into pieces: the first is returned, the rest follow one per acknowledgement.
    */

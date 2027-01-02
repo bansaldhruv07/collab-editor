@@ -69,6 +69,13 @@ const documentSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    // The last edit of each recent editing tab that `content` includes, so a tab returning with unsent work can tell
+    // which of it already arrived. Never sent to anyone: it is only read when asked for with "+appliedSeqs".
+    appliedSeqs: {
+      type: [{ _id: false, clientId: String, userId: String, seq: Number }],
+      select: false,
+      default: undefined,
+    },
     owner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

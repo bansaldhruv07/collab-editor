@@ -36,6 +36,12 @@ export const catchUpSchema = z.object({
   revision: z.number().int().min(0),
 });
 
+export const recoverSchema = z.object({
+  ...forDocument,
+  sessionId: sessionIdSchema,
+  clientId: z.string().min(1).max(128),
+});
+
 export const syncHtmlSchema = z.object({
   ...forDocument,
   sessionId: sessionIdSchema,

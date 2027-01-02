@@ -142,6 +142,39 @@ describe("a server that is killed without warning", () => {
     expect(c.text()).toContain("one two ");
   }, 300_000);
 
+  it("still knows after a crash what a tab had sent, from the log and from the saved copy", async () => {
+    const ask = async (client: HeadlessClient): Promise<number | null> => {
+      const reply = nextEvent<{ seq: number | null }>(client.socket, "sync:recover", 10_000);
+      client.socket.emit("sync:recover", {
+        documentId: client.documentId,
+        sessionId: client.sessionId,
+        clientId: "~lost-1",
+      });
+      return (await reply).seq;
+    };
+    const id = await makeDoc();
+    const first = await launch();
+    const lost = await join_(first, id, "lost");
+    lost.edit({ ops: [{ insert: "a" }] });
+    await lost.waitUntilSynced();
+    lost.edit({ ops: [{ insert: "b" }] });
+    await lost.waitUntilSynced();
+    await sleep(700); // in the log, not yet in the document
+    await killHard(first);
+
+    const second = await launch();
+    expect(await ask(await join_(second, id, "one"))).toBe(2);
+    await sleep(3000); // the recovered edits are saved into the document only when something else is typed
+    const typist = await join_(second, id, "typist");
+    typist.edit({ ops: [{ insert: "c" }] });
+    await typist.waitUntilSynced();
+    await sleep(3000); // now the snapshot is written and the log emptied
+    await killHard(second);
+
+    const third = await launch();
+    expect(await ask(await join_(third, id, "two"))).toBe(2);
+  }, 300_000);
+
   it("a signed token for a user the database no longer has is simply refused (sanity check of the harness)", async () => {
     const server = await launch();
     const socket = connectSocket(server.url, {

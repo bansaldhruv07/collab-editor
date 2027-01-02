@@ -17,6 +17,7 @@ import StatusBar from "../components/StatusBar";
 import VersionHistoryPanel from "../components/VersionHistoryPanel";
 import EditorHeader from "../components/editor/EditorHeader";
 import SidePanel from "../components/editor/SidePanel";
+import UnsentNotice from "../components/editor/UnsentNotice";
 import Button from "../components/ui/Button";
 import { EditorSkeleton } from "../components/ui/Skeleton";
 import { ErrorState } from "../components/ui/States";
@@ -122,6 +123,7 @@ function EditorPage() {
   if (error) {
     return (
       <div className="cv-editorpage cv-editorpage-error">
+        <UnsentNotice items={live.unsent} onDiscard={live.discardUnsent} />
         <ErrorState
           title={error}
           actions={
@@ -153,6 +155,7 @@ function EditorPage() {
           canRename={isOwner}
           onRename={live.renameDocument}
           status={live.status}
+          onRetry={live.retrySave}
           canEdit={canEdit}
           words={stats.words}
           people={activeUsers}
@@ -178,6 +181,8 @@ function EditorPage() {
             </Button>
           </div>
         )}
+
+        <UnsentNotice items={live.unsent} title={document?.title} onDiscard={live.discardUnsent} />
 
         <div className={`editor-workspace${canEdit ? "" : " is-view-only"}`}>
           <Editor

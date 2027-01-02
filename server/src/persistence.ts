@@ -18,6 +18,8 @@ export interface SaveRequest {
   htmlContent?: string | undefined;
   /** The operation-log number of the last edit this content contains. Edits up to it need not be replayed. */
   seq?: number | undefined;
+  /** The last edit of each recent editing tab that this content includes. */
+  appliedSeqs?: { clientId: string; userId: string; seq: number }[] | undefined;
   /** Name for the version this save creates. */
   label?: string | undefined;
   /** Save the content without adding a version. */
@@ -163,6 +165,7 @@ export async function persistDocument(
   doc.htmlContent = htmlContent;
   doc.plainText = plainTextOf(request.content);
   if (request.seq !== undefined) doc.snapshotSeq = request.seq;
+  if (request.appliedSeqs !== undefined) doc.appliedSeqs = request.appliedSeqs;
   doc.lastEditedBy = saver.userId;
   const wordCount = request.content.split(/\s+/).filter(Boolean).length;
   await logActivity(doc, "document_saved", { _id: saver.userId, name: saver.name }, { wordCount });

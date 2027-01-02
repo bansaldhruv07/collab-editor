@@ -17,7 +17,14 @@ import { flushSave, scheduleSave, type SaveRequest, type Saver } from "../persis
 import * as schemas from "../socketSchemas.js";
 import { dataOf, deny, guarded } from "../socketGuard.js";
 import type { Session } from "./sessions.js";
-import { RESERVED_CLIENT_ID, claimClient, parseStoredContent, sessions } from "./sessions.js";
+import {
+  RESERVED_CLIENT_ID,
+  claimClient,
+  parseStoredContent,
+  rememberApplied,
+  retireClient,
+  sessions,
+} from "./sessions.js";
 
 /** A client with this many unsent messages queued is too slow to keep up. It is dropped and can catch up on reconnect. */
 const MAX_QUEUED_WRITES = 200;
@@ -36,7 +43,21 @@ export function sendState(socket: Socket, session: Session, reason: StateReason)
     reason,
     revision,
     content,
+    savedRevision: session.savedRevision,
   });
+}
+
+/** Tells a document's editors how far their edits are safe in the database, or that writing them is failing. */
+export function reportFlush(io: Server, documentId: string, upToSeq: number | null): void {
+  const session = sessions.get(documentId);
+  if (!session) return;
+  const about = { documentId, sessionId: session.id };
+  if (upToSeq === null) {
+    io.to(documentId).emit("sync:save-failed", about);
+    return;
+  }
+  session.savedRevision = Math.max(session.savedRevision, upToSeq - session.firstSeq);
+  io.to(documentId).emit("sync:saved", { ...about, revision: session.savedRevision });
 }
 
 /**
@@ -84,9 +105,11 @@ function currentSession(
 function afterApplied(io: Server, session: Session, editor: Saver, op: ServerOp): void {
   session.lastEditor = editor;
   session.logSeq += 1;
+  rememberApplied(session.applied, op.clientId, { userId: editor.userId, seq: op.seq });
   appendOp(session.documentId, {
     seq: session.logSeq,
     clientId: op.clientId,
+    clientSeq: op.seq,
     userId: editor.userId,
     delta: op.delta,
   });
@@ -113,6 +136,7 @@ function saveRequest(session: Session): SaveRequest {
     htmlContent: session.html,
     // The snapshot is produced right now, so it contains exactly the edits up to this number.
     seq: session.logSeq,
+    appliedSeqs: [...session.applied].map(([clientId, entry]) => ({ clientId, ...entry })),
     ...(pending?.label !== undefined ? { label: pending.label } : {}),
     ...(pending?.skip ? { skipVersion: true } : {}),
     ...(pending?.force ? { forceVersion: true } : {}),
@@ -313,6 +337,25 @@ export function registerSyncEvents(io: Server, socket: Socket): void {
     if (ops === null || serializedSize(ops) > MAX_CATCH_UP_CHARS)
       sendState(socket, session, "too-old");
     else socket.emit("sync:ops", { documentId: session.documentId, sessionId: session.id, ops });
+  });
+
+  // A returning tab's unsent work is about to be sent again under a new id: say how much of it already arrived.
+  guarded(socket, "sync:recover", schemas.recoverSchema, "writer", (payload) => {
+    const session = currentSession(socket, payload.documentId, payload.sessionId);
+    if (!session) return;
+    socket.emit("sync:recover", {
+      documentId: session.documentId,
+      sessionId: session.id,
+      clientId: payload.clientId,
+      seq: retireClient(session, payload.clientId, dataOf(socket).userId),
+    });
+  });
+
+  // "Retry" after a failed write, rather than waiting for the automatic one.
+  guarded(socket, "sync:flush", schemas.documentOnlySchema, "writer", ({ documentId }) => {
+    flushLog(documentId).catch((err: unknown) => {
+      console.error("could not write the operation log:", err instanceof Error ? err.message : err);
+    });
   });
 
   guarded(socket, "sync:html", schemas.syncHtmlSchema, "writer", (payload) => {

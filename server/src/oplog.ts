@@ -16,6 +16,8 @@ const FLUSH_RETRY_MS = 1000;
 export interface LogEntry {
   seq: number;
   clientId: string;
+  /** The sender's own number for the edit. Absent on rows written by earlier releases. */
+  clientSeq?: number | undefined;
   userId: string;
   delta: DeltaJSON;
 }
@@ -28,6 +30,13 @@ interface Pending {
 }
 
 const pending = new Map<string, Pending>();
+
+/** Told after every write: `upToSeq` is the last edit now in the database, or `null` if the write failed. */
+type FlushListener = (documentId: string, upToSeq: number | null) => void;
+let flushListener: FlushListener | undefined;
+export const onFlush = (listener: FlushListener): void => {
+  flushListener = listener;
+};
 
 const logFailure = (err: unknown): void => {
   console.error("could not write the operation log:", err instanceof Error ? err.message : err);
@@ -85,6 +94,7 @@ export async function flushLog(documentId: string): Promise<void> {
           documentId,
           seq: e.seq,
           clientId: e.clientId,
+          ...(e.clientSeq === undefined ? {} : { clientSeq: e.clientSeq }),
           userId: e.userId,
           delta: JSON.stringify(e.delta),
           at: new Date(),
@@ -94,9 +104,11 @@ export async function flushLog(documentId: string): Promise<void> {
     } catch (err) {
       if (!onlyDuplicates(err)) {
         arm(documentId, buffer, FLUSH_RETRY_MS);
+        flushListener?.(documentId, null);
         throw err;
       }
     }
+    flushListener?.(documentId, batch.at(-1)?.seq ?? null);
     buffer.entries.splice(0, batch.length);
     if (buffer.entries.length === 0) pending.delete(documentId);
     else arm(documentId, buffer, FLUSH_MS);
@@ -144,7 +156,13 @@ export async function readTail(
     } catch {
       return { entries, droppedAfter: expected - 1 };
     }
-    entries.push({ seq: row.seq, clientId: row.clientId, userId: row.userId, delta });
+    entries.push({
+      seq: row.seq,
+      clientId: row.clientId,
+      clientSeq: row.clientSeq,
+      userId: row.userId,
+      delta,
+    });
     expected += 1;
   }
   return { entries, droppedAfter: undefined };

@@ -38,6 +38,8 @@ export interface DocumentRecord {
   htmlContent: string;
   plainText?: string;
   snapshotSeq?: number;
+  /** Only present when selected with "+appliedSeqs" (see models/Document.js). */
+  appliedSeqs?: { clientId: string; userId: string; seq: number }[];
   lastEditedBy?: Id;
   updatedAt: Date;
   save(): Promise<unknown>;
@@ -67,6 +69,7 @@ export interface OpLogRecord {
   documentId: string;
   seq: number;
   clientId: string;
+  clientSeq?: number;
   userId: string;
   delta: string;
   at: Date;

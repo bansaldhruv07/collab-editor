@@ -28,6 +28,7 @@ function EditorHeader({
   canRename,
   onRename,
   status,
+  onRetry,
   canEdit,
   words,
   people,
@@ -62,7 +63,7 @@ function EditorHeader({
           <span aria-hidden="true">/</span>
         </span>
         <DocumentTitle title={title} canRename={canRename} onRename={onRename} />
-        <SaveStatus status={status} />
+        <SaveStatus status={status} onRetry={onRetry} />
         {!canEdit && (
           <span className="cv-chip cv-chip-muted" title="Shared with you to read only">
             View only

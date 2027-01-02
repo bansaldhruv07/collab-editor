@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import type { Server, Socket } from "socket.io";
 import { markOpened } from "./library.js";
+import { onFlush } from "./oplog.js";
 import { findAccess, type Role } from "./access.js";
 import { UserModel } from "./models.js";
 import { addPresence, removeSocket, removeUser } from "./presence.js";
@@ -14,12 +15,15 @@ import {
   newConnectionLimits,
   type SocketData,
 } from "./socketGuard.js";
-import { registerSyncEvents, sendState } from "./sync/events.js";
+import { registerSyncEvents, reportFlush, sendState } from "./sync/events.js";
 import { sessions } from "./sync/sessions.js";
 
 export { colorFor };
 
 export function initializeSocket(io: Server): void {
+  onFlush((documentId, upToSeq) => {
+    reportFlush(io, documentId, upToSeq);
+  });
   io.use((socket, next) => {
     void authenticate(socket, next);
   });

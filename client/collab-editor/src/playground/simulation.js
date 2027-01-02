@@ -28,6 +28,10 @@ function describeMessage(event, payload) {
       return `full snapshot at revision ${String(payload.revision)} (${payload.reason})`;
     case "sync:reject":
       return `rejected (${payload.reason})`;
+    case "sync:recover":
+      return payload.seq === undefined
+        ? '"how much of my earlier work arrived?"'
+        : `up to edit #${String(payload.seq)}`;
     default:
       return event;
   }
@@ -125,6 +129,8 @@ class PlaygroundServer {
     this.sessionId = "playground-session";
     this.doc = new ServerDocument({ content });
     this.sockets = [];
+    /** The last edit applied for each client id, for a client that asks what arrived before it started over. */
+    this.applied = new Map();
   }
 
   #send(socket, event, payload) {
@@ -149,6 +155,10 @@ class PlaygroundServer {
       } else {
         this.#send(socket, "sync:ops", { ...base, ops });
       }
+    } else if (event === "sync:recover") {
+      const { clientId } = payload;
+      const seq = this.applied.get(clientId) ?? 0;
+      this.#send(socket, "sync:recover", { ...base, clientId, seq });
     }
   }
 
@@ -157,6 +167,7 @@ class PlaygroundServer {
     const revisionBefore = this.doc.revision;
     const result = this.doc.receive(op);
     if (result.status === "applied") {
+      this.applied.set(op.clientId, op.seq);
       const unseen = revisionBefore - op.baseRevision;
       this.simulation.record(
         "server",

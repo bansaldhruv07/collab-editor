@@ -95,3 +95,29 @@ describe("SyncClient state machine", () => {
     expect(client.resend()).toBeNull();
   });
 });
+
+describe("the pending edit, as kept outside the client", () => {
+  it("is the edit in flight, rewritten for what has arrived since, and counts what waits behind it", () => {
+    const client = new SyncClient({
+      clientId: "me",
+      revision: 0,
+      content: { ops: [{ insert: "ab\n" }] },
+    });
+    expect(client.pending).toBeNull();
+
+    client.edit({ ops: [{ retain: 2 }, { insert: "X" }] });
+    client.edit({ ops: [{ retain: 3 }, { insert: "Y" }] });
+    client.receive({
+      revision: 1,
+      clientId: "them",
+      seq: 1,
+      delta: { ops: [{ insert: "0" }] },
+    });
+
+    expect(client.pending).toEqual({
+      seq: 1,
+      delta: { ops: [{ retain: 3 }, { insert: "X" }] },
+      waiting: 1,
+    });
+  });
+});

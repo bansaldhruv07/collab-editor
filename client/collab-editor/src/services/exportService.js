@@ -79,7 +79,10 @@ const exportAsHTML = async (title, quill) => {
 };
 const exportAsMarkdown = async (title, quill) => {
   if (!quill) return;
-  const { ops } = quill.getContents();
+  await downloadMarkdown(title, quill.getContents().ops);
+};
+/** For content that is not in an editor, such as work that could not be added to its document. */
+const downloadMarkdown = async (title, ops) => {
   const markdown = toMarkdown(withImageSources(ops, await imageSources(ops)), title);
   const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
   downloadBlob(blob, `${sanitizeFilename(title)}.md`);
@@ -125,5 +128,6 @@ const exportService = {
   exportAsHTML,
   exportAsMarkdown,
   exportAsJSON,
+  downloadMarkdown,
 };
 export default exportService;

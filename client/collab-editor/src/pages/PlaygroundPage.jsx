@@ -64,7 +64,7 @@ function PlaygroundPage() {
             session.requestReload("The editor got out of step, so it was reloaded.");
           }
         },
-        onStatus: (status) => editor()?.enable(status !== "connecting"),
+        onStatus: (status) => editor()?.enable(status !== "connecting" && status !== "recovering"),
       });
       return session;
     });

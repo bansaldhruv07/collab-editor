@@ -17,6 +17,7 @@ class FakeServer {
 
   restart() {
     this.sessionId = `session-${Math.random().toString(36).slice(2)}`;
+    this.applied ??= new Map();
     this.doc = new ServerDocument({ content: this.content, ...this.options });
   }
 
@@ -36,7 +37,11 @@ class FakeServer {
     const base = { documentId: "doc1", sessionId: this.sessionId };
     if (event === "join-document") {
       socket.inRoom = true;
-      reply("sync:state", { ...base, reason: "join", ...this.doc.snapshot() });
+      const { savedRevision } = this;
+      reply("sync:state", { ...base, reason: "join", ...this.doc.snapshot(), savedRevision });
+    } else if (event === "sync:recover") {
+      const { clientId } = payload;
+      reply("sync:recover", { ...base, clientId, seq: this.applied.get(clientId) ?? 0 });
     } else if (event === "sync:op") {
       this.#onOp(socket, payload, base, reply);
     } else if (event === "sync:catch-up") {
@@ -53,6 +58,7 @@ class FakeServer {
     }
     const result = this.doc.receive(payload.op);
     if (result.status === "applied") {
+      this.applied.set(payload.op.clientId, payload.op.seq);
       for (const target of this.sockets) {
         if (target.inRoom) {
           this.queue.push(() => target.receive("sync:ops", { ...base, ops: [result.op] }));
@@ -131,9 +137,27 @@ class FakeSocket {
   }
 }
 
-function makeUser(server, name) {
+/** What draftStore.js offers, in memory. `alive` stands for the locks held by open tabs. */
+function memoryDrafts() {
+  const records = new Map();
+  const alive = new Set();
+  return {
+    records,
+    save: async (draft) => void records.set(draft.key, structuredClone(draft)),
+    remove: async (key) => void records.delete(key),
+    list: async (userId, documentId) =>
+      [...records.values()].filter((d) => d.userId === userId && d.documentId === documentId),
+    claim: async (owner) => {
+      if (alive.has(owner)) return null;
+      alive.add(owner);
+      return () => alive.delete(owner);
+    },
+  };
+}
+
+function makeUser(server, name, options = {}) {
   const socket = server.socket();
-  const view = { text: "", resets: [], problems: [], statuses: [] };
+  const view = { text: "", resets: [], problems: [], statuses: [], unsent: [], recovered: 0 };
   const apply = (ops, base) => {
     // A minimal "editor": plain text only, enough to check what the user would see.
     let text = base;
@@ -151,15 +175,20 @@ function makeUser(server, name) {
     socket,
     documentId: "doc1",
     clientId: name,
+    userId: "me",
+    draftDelayMs: 0,
+    ...options,
     callbacks: {
-      onReset: (content, info) => {
+      onReset: (content) => {
         view.text = content.ops.map((op) => op.insert).join("");
-        view.resets.push(info);
+        view.resets.push(true);
       },
       onRemote: (delta) => {
         view.text = apply(delta.ops, view.text);
       },
       onStatus: (status) => view.statuses.push(status),
+      onRecovered: () => (view.recovered += 1),
+      onUnsent: (items) => (view.unsent = items),
       onProblem: (message) => view.problems.push(message),
     },
   });
@@ -182,7 +211,7 @@ describe("SyncSession", () => {
     const a = makeUser(server, "a");
     server.pump();
     expect(a.view.text).toBe("Hello");
-    expect(a.view.resets).toEqual([{ discardedEdits: false }]);
+    expect(a.view.resets).toEqual([true]);
     expect(a.view.statuses.at(-1)).toBe("synced");
   });
 
@@ -243,7 +272,7 @@ describe("SyncSession", () => {
     server.pump();
     expect(a.view.text).toBe(">> Hello offline");
     expect(b.view.text).toBe(a.view.text);
-    expect(a.view.resets).toEqual([{ discardedEdits: false }]); // nothing was thrown away
+    expect(a.view.resets).toHaveLength(1); // without reloading
     expect(a.view.statuses.at(-1)).toBe("synced");
   });
 
@@ -263,17 +292,18 @@ describe("SyncSession", () => {
     expect(a.view.statuses.at(-1)).toBe("synced");
   });
 
-  it("starts over, and says so, when the server restarted while edits were unsent", () => {
+  it("puts unsent edits back when the server restarted while they were waiting", () => {
     const server = new FakeServer();
     const a = makeUser(server, "a");
     server.pump();
     a.socket.disconnect();
-    a.type(insertAt(5, " lost"));
+    a.type(insertAt(5, " kept"));
     server.restart(); // a new server session: old revision numbers mean nothing
     a.socket.connect();
     server.pump();
-    expect(a.view.text).toBe("Hello");
-    expect(a.view.resets.at(-1)).toEqual({ discardedEdits: true });
+    expect(a.view.text).toBe("Hello kept");
+    expect(server.doc.content.ops).toEqual([{ insert: "Hello kept" }]);
+    expect(a.view.statuses.at(-1)).toBe("synced");
   });
 
   it("rebases its edit when the server has forgotten the revision it was based on", () => {
@@ -371,7 +401,7 @@ describe("SyncSession", () => {
     });
     server.pump();
     expect(a.view.problems).toEqual([]);
-    expect(a.view.resets).toEqual([{ discardedEdits: false }]); // never reloaded
+    expect(a.view.resets).toHaveLength(1); // never reloaded
     expect(server.doc.content.ops).toEqual([{ insert: "Hello!" }]); // and the pending edit still got through
     expect(a.view.statuses.at(-1)).toBe("synced");
   });
@@ -397,8 +427,9 @@ describe("SyncSession", () => {
     server.restart();
     a.type(insertAt(5, "!")); // sent with the old session id
     server.pump();
-    expect(a.view.text).toBe("Hello");
-    expect(a.view.resets.at(-1).discardedEdits).toBe(true);
+    expect(a.view.resets).toHaveLength(2);
+    expect(a.view.text).toBe("Hello!");
+    expect(server.doc.content.ops).toEqual([{ insert: "Hello!" }]);
   });
 
   it("reports whether the editor's contents still match the engine's", () => {
@@ -418,5 +449,158 @@ describe("SyncSession", () => {
     const onRemote = vi.fn();
     expect(a.socket.handlers.get("sync:ops")).toEqual([]);
     expect(onRemote).not.toHaveBeenCalled();
+  });
+});
+
+/** Lets stored records be read and written, and every message arrive. */
+async function settle(server) {
+  for (let i = 0; i < 5; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    server.pump();
+  }
+}
+
+describe("unsent work", () => {
+  const start = async (server, drafts, name, options) => {
+    const user = makeUser(server, name, { drafts, ...options });
+    await settle(server);
+    return user;
+  };
+  /** The tab goes away without a word, as on a reload or a crash. */
+  const close = async (server, user) => {
+    user.socket.disconnect();
+    user.session.stop();
+    server.sockets.delete(user.socket);
+    await settle(server);
+  };
+  const text = (server) => server.doc.content.ops.map((op) => op.insert).join("");
+
+  it("is kept on the device while offline, and dropped once the server has it", async () => {
+    const server = new FakeServer();
+    const drafts = memoryDrafts();
+    const a = await start(server, drafts, "a");
+    a.socket.disconnect();
+    a.type(insertAt(5, " offline"));
+    await settle(server);
+    expect(drafts.records.size).toBe(1);
+
+    a.socket.connect();
+    await settle(server);
+    expect(text(server)).toBe("Hello offline");
+    expect(drafts.records.size).toBe(0);
+  });
+
+  it("is merged by the next session after a reload, with what others did meanwhile", async () => {
+    const server = new FakeServer();
+    const drafts = memoryDrafts();
+    const a = await start(server, drafts, "a");
+    a.socket.disconnect();
+    a.type(insertAt(5, " offline"));
+    await close(server, a);
+    const b = await start(server, drafts, "b-other", { drafts: memoryDrafts() });
+    b.type(insertAt(0, ">> "));
+    await settle(server);
+
+    const again = await start(server, drafts, "a-again");
+    expect(text(server)).toBe(">> Hello offline");
+    expect(again.view.text).toBe(">> Hello offline");
+    expect(again.view.recovered).toBe(1);
+    expect(again.view.statuses).toContain("recovering");
+    expect(again.view.statuses.at(-1)).toBe("synced");
+    expect(drafts.records.size).toBe(0);
+  });
+
+  it("is not typed twice when it had arrived but the answer never did", async () => {
+    const server = new FakeServer();
+    const drafts = memoryDrafts();
+    const a = await start(server, drafts, "a");
+    a.socket.loseIncoming = true;
+    a.type(insertAt(5, "!"));
+    await settle(server);
+    await close(server, a);
+    expect(drafts.records.size).toBe(1);
+
+    const again = await start(server, drafts, "a-again");
+    expect(text(server)).toBe("Hello!");
+    expect(again.view.recovered).toBe(0);
+    expect(drafts.records.size).toBe(0);
+  });
+
+  it("belongs to the tab that wrote it for as long as that tab is open", async () => {
+    const server = new FakeServer();
+    const drafts = memoryDrafts();
+    const a = await start(server, drafts, "a");
+    a.socket.disconnect();
+    a.type(insertAt(5, " mine"));
+    await settle(server);
+
+    const second = await start(server, drafts, "second");
+    expect(text(server)).toBe("Hello");
+    expect(second.view.recovered).toBe(0);
+    expect(drafts.records.size).toBe(1);
+  });
+
+  it("is handed to the person, not merged, once they can only view", async () => {
+    const server = new FakeServer();
+    const drafts = memoryDrafts();
+    const a = await start(server, drafts, "a");
+    a.socket.disconnect();
+    a.type(insertAt(5, " too late"));
+    await close(server, a);
+
+    const viewer = await start(server, drafts, "a-again", { canWrite: () => false });
+    expect(text(server)).toBe("Hello");
+    expect(viewer.view.unsent).toHaveLength(1);
+    expect(viewer.view.unsent[0].reason).toBe("read-only");
+    expect(viewer.view.statuses.at(-1)).toBe("synced");
+
+    viewer.session.discardUnsent(viewer.view.unsent[0].key);
+    await settle(server);
+    expect(viewer.view.unsent).toEqual([]);
+    expect(drafts.records.size).toBe(0);
+  });
+
+  it("is handed to the person when the server would not take it, and stays so after a reload", async () => {
+    const server = new FakeServer();
+    const drafts = memoryDrafts();
+    const a = await start(server, drafts, "a");
+    a.socket.holdOutgoing = true;
+    a.type(insertAt(5, " refused"));
+    a.socket.receive("sync:reject", {
+      documentId: "doc1",
+      sessionId: server.sessionId,
+      reason: "too-large",
+    });
+    await settle(server);
+    expect(a.view.unsent.map((item) => item.reason)).toEqual(["refused"]);
+    expect(a.view.unsent[0].content.ops).toEqual([{ insert: "Hello refused" }]);
+
+    await close(server, a);
+    const again = await start(server, drafts, "a-again");
+    expect(text(server)).toBe("Hello");
+    expect(again.view.unsent.map((item) => item.reason)).toEqual(["refused"]);
+  });
+});
+
+describe("saved means in the database", () => {
+  const report = (server, socket, event, extra) =>
+    socket.receive(event, { documentId: "doc1", sessionId: server.sessionId, ...extra });
+
+  it("is not claimed until the server says the edit has been written", () => {
+    const server = new FakeServer();
+    server.savedRevision = 0; // a server that says what it has written
+    const a = makeUser(server, "a");
+    server.pump();
+    a.type(insertAt(5, "!"));
+    server.pump();
+    expect(a.view.statuses.at(-1)).toBe("saving");
+
+    report(server, a.socket, "sync:save-failed");
+    expect(a.view.statuses.at(-1)).toBe("failed");
+    a.session.retry();
+    expect(a.socket.emitted).toContain("sync:flush");
+
+    report(server, a.socket, "sync:saved", { revision: 1 });
+    expect(a.view.statuses.at(-1)).toBe("synced");
   });
 });

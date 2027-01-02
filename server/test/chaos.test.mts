@@ -145,7 +145,8 @@ interface ChaosUser {
   session: SyncSession;
   status: string;
   problems: string[];
-  discardedEdits: boolean;
+  /** Edits the session gave up on and handed back to the person. Nothing here should ever cause that. */
+  heldBack: unknown[];
 }
 
 const STORM: Rates = { maxDelayMs: 120, drop: 0.04, duplicate: 0.12, cut: 0.03 };
@@ -206,7 +207,7 @@ describe("chaos over the real transport", () => {
       socket,
       status: "connecting",
       problems: [],
-      discardedEdits: false,
+      heldBack: [],
       session: undefined as unknown as SyncSession,
     };
     chaosUser.session = new SyncSession({
@@ -214,8 +215,9 @@ describe("chaos over the real transport", () => {
       documentId,
       clientId: user.name,
       callbacks: {
-        onReset: (_content: DeltaJSON, info: { discardedEdits: boolean }) => {
-          if (info.discardedEdits) chaosUser.discardedEdits = true;
+        onReset: () => undefined,
+        onUnsent: (items: unknown[]) => {
+          chaosUser.heldBack = items;
         },
         onRemote: () => undefined,
         onStatus: (status: string) => {
@@ -300,7 +302,7 @@ describe("chaos over the real transport", () => {
       () => user.socket.connected && user.status === "synced",
       "the editor to reconnect and sync",
     );
-    expect(user.discardedEdits).toBe(false);
+    expect(user.heldBack).toEqual([]);
     expect(user.problems).toEqual([]);
     const text = user.session.content.ops
       .map((op: { insert: unknown }) => String(op.insert))
@@ -345,7 +347,7 @@ describe("chaos over the real transport", () => {
         `${String(wrongCount.length)} of ${String(markers.length)} markers are not present exactly once. ${report}. Final text: ${finalText.slice(0, 200)}`,
       ).toEqual([]);
       for (const user of users) {
-        expect(user.discardedEdits, `${user.name} lost unsent edits. ${report}`).toBe(false);
+        expect(user.heldBack, `${user.name} lost unsent edits. ${report}`).toEqual([]);
         expect(user.problems, `${user.name} was told to reload. ${report}`).toEqual([]);
       }
 
@@ -386,7 +388,7 @@ describe("chaos over the real transport", () => {
       expect(chaos.stats.cuts, report).toBeGreaterThan(0);
       const [first, ...rest] = users.map((u) => fingerprintJSON(u.session.content as DeltaJSON));
       for (const other of rest) expect(other, report).toBe(first);
-      for (const user of users) expect(user.discardedEdits, `${user.name}. ${report}`).toBe(false);
+      for (const user of users) expect(user.heldBack, `${user.name}. ${report}`).toEqual([]);
     },
     60_000,
   );

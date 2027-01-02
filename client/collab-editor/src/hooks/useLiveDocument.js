@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 import documentService from "../services/documentService";
 import cache from "../services/cache";
+import { draftStore } from "../services/draftStore";
 import { SyncSession } from "../services/syncSession";
 import { useToast } from "../components/ui/Toast";
 import useDebouncedCallback from "./useDebouncedCallback";
@@ -10,6 +11,33 @@ import useKeyboardShortcut from "./useKeyboardShortcut";
 import { throttle } from "../utils/throttle";
 
 const CURSOR_THROTTLE_MS = 60;
+
+/** What the page calls each state of the sync session. */
+const STATUS_LABELS = {
+  synced: "saved",
+  saving: "saving",
+  failed: "failed",
+  offline: "offline",
+  connecting: "connecting",
+  recovering: "recovering",
+};
+/** While in one of these the editor is read-only: what is typed could not be placed yet. */
+const NOT_READY = ["connecting", "recovering"];
+const NO_ITEMS = [];
+
+function useOnline() {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+  return online;
+}
 
 /**
  * Everything that keeps the open document alive: loading it, the sync session, what other people are doing, the
@@ -25,8 +53,11 @@ export default function useLiveDocument(id, editorRef) {
   const [document, setDocument] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  // "connecting" | "saved" | "saving" | "offline": what the sync session reports (see services/syncSession.js)
+  // One of STATUS_LABELS: what the sync session reports (see services/syncSession.js)
   const [saveStatus, setSaveStatus] = useState("connecting");
+  const online = useOnline();
+  // Work that could not be added to the document, kept with the document it belongs to.
+  const [unsent, setUnsent] = useState({ id: null, items: NO_ITEMS });
   const sessionRef = useRef(null);
   const lastStatusRef = useRef("connecting");
   // "owner" | "editor" | "viewer". The server decides and enforces this; the page only reflects it (read-only editor, no
@@ -46,7 +77,7 @@ export default function useLiveDocument(id, editorRef) {
     // Edits the server has received are saved within seconds (and on shutdown), so only edits that have not reached
     // it yet are at risk when the tab closes. The warning covers exactly that case.
     const handleBeforeUnload = (e) => {
-      if (saveStatus === "saving" || saveStatus === "offline") {
+      if (["saving", "failed", "offline", "recovering"].includes(saveStatus)) {
         e.preventDefault();
         e.returnValue = "";
       }
@@ -82,14 +113,16 @@ export default function useLiveDocument(id, editorRef) {
       socket,
       documentId: id,
       clientId: crypto.randomUUID(),
+      userId,
+      drafts: draftStore,
+      canWrite: () => canEditRef.current,
       callbacks: {
-        onReset: (content, { discardedEdits }) => {
+        onReset: (content) => {
           editorRef.current?.setContent(JSON.stringify(content));
           editorRef.current?.enable(canEditRef.current);
-          if (discardedEdits) {
-            addToast("Some edits made while you were offline could not be kept.", "error");
-          }
         },
+        onRecovered: () => addToast("Changes you made earlier were added.", "success"),
+        onUnsent: (items) => setUnsent({ id, items }),
         onRemote: (delta) => {
           editorRef.current?.applyDelta(delta);
           // Safety net: the editor must show exactly what the sync engine holds. If not, reload from the server.
@@ -99,18 +132,12 @@ export default function useLiveDocument(id, editorRef) {
           }
         },
         onStatus: (status) => {
-          const labels = {
-            synced: "saved",
-            saving: "saving",
-            offline: "offline",
-            connecting: "connecting",
-          };
           if (lastStatusRef.current === "offline" && status !== "offline") {
             addToast("Reconnected", "success");
           }
           lastStatusRef.current = status;
-          setSaveStatus(labels[status]);
-          editorRef.current?.enable(status !== "connecting" && canEditRef.current);
+          setSaveStatus(STATUS_LABELS[status]);
+          editorRef.current?.enable(!NOT_READY.includes(status) && canEditRef.current);
         },
         onProblem: (message) => addToast(message, "error"),
       },
@@ -123,9 +150,7 @@ export default function useLiveDocument(id, editorRef) {
       const lostEditing = next === "viewer" && canEditRef.current;
       setRole(next);
       if (lostEditing) {
-        session.requestReload(
-          "You can now only view this document. Edits that were not yet saved were not kept.",
-        );
+        session.requestReload("You can now only view this document.", "read-only");
       }
       return lostEditing;
     };
@@ -304,7 +329,7 @@ export default function useLiveDocument(id, editorRef) {
   );
   // A role change from the owner switches the editor between read-only and editable without reloading the page.
   useEffect(() => {
-    editorRef.current?.enable(canEdit && lastStatusRef.current !== "connecting");
+    editorRef.current?.enable(canEdit && !NOT_READY.includes(lastStatusRef.current));
   }, [canEdit, editorRef]);
   const renameDocument = useCallback(
     async (title) => {
@@ -323,6 +348,28 @@ export default function useLiveDocument(id, editorRef) {
     addToast("Document restored to previous version", "success");
   }, [socket, id, addToast]);
   const onRejected = useCallback((message) => addToast(message, "error"), [addToast]);
+  const retrySave = useCallback(() => sessionRef.current?.retry(), []);
+
+  // A document that cannot be opened any more (deleted, access removed) may still have work of ours that never got in.
+  useEffect(() => {
+    if (!error || !userId) return undefined;
+    let current = true;
+    draftStore.list(userId, id).then((found) => {
+      if (!current || found.length === 0) return;
+      const items = found.map((d) => ({ key: d.key, content: d.mine, reason: d.held ?? "closed" }));
+      setUnsent({ id, items });
+    });
+    return () => {
+      current = false;
+    };
+  }, [error, id, userId]);
+  const discardUnsent = useCallback((key) => {
+    sessionRef.current?.discardUnsent(key);
+    draftStore.remove(key);
+    setUnsent((s) => ({ ...s, items: s.items.filter((item) => item.key !== key) }));
+  }, []);
+
+  const connection = saveStatus === "offline" && online ? "reconnecting" : saveStatus;
 
   return {
     document,
@@ -330,7 +377,10 @@ export default function useLiveDocument(id, editorRef) {
     error,
     isOwner,
     canEdit,
-    status: signedOut ? "signedOut" : saveStatus,
+    status: signedOut ? "signedOut" : connection,
+    retrySave,
+    unsent: unsent.id === id ? unsent.items : NO_ITEMS,
+    discardUnsent,
     activeUsers,
     typingUsers,
     sectionLocks,
